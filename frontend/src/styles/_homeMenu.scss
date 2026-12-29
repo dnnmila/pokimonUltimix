@@ -81,4 +81,10 @@
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
+
+    &--emoji {
+        font-size: 4rem;
+        line-height: 5rem;
+        text-align: center;
+    }
 }

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import SERVER_IP from '../../config';
 import { getLeaderArt } from '../../data/leaders';
 import { getTrainerAvatar } from '../../data/trainers';
-import { findReachable } from '../../boardMoves';
+import { TOTAL_BADGES, buildAdjacency, findReachable, gateThreshold, lockReason as nodeLock, shortestPath } from '../../boardMoves';
 import '../../styles/_modalInteractiveMap.scss';
 
 import mapGen1 from '../../images/maps/gen1.jpg';
@@ -12,25 +12,17 @@ import mapGen4 from '../../images/maps/gen4.png';
 import mapGen5 from '../../images/maps/gen5.jpg';
 import { displayName } from '../../moteName';
 
-const MAPS = { 1: mapGen1, 2: mapGen2, 3: mapGen3, 4: mapGen4, 5: mapGen5 };
+export const MAPS = { 1: mapGen1, 2: mapGen2, 3: mapGen3, 4: mapGen4, 5: mapGen5 };
 
 // Cuántas casillas de más puede tener la ruta alternativa para que valga la
 // pena enseñarla. Por encima deja de ser una opción y solo estorba el mapa.
 const ALT_MAX_EXTRA = 10;
-
-const TOTAL_BADGES = 8;
 
 const DICE_FACES = [1, 2, 3, 4, 5, 6];
 const NO_NODES = new Set();
 
 // A dónde se vuela: ciudades con gimnasio o sin él. La Liga no es una ciudad.
 const CITY_TYPES = new Set(['gym', 'city']);
-
-// Umbral de una puerta. `requiredBadges` guarda las medallas marcadas en el
-// editor, pero la regla es «esa medalla o cualquiera superior», así que manda
-// la más alta: [3] abre con la 3, 4, 5… y [1..8] abre solo con la 8.
-const gateThreshold = (badges) =>
-    (Array.isArray(badges) && badges.length) ? Math.max(...badges) : null;
 
 // Texto de una puerta: "la medalla 3 o superior", "la medalla 8".
 const describeGate = (badges) => {
@@ -74,60 +66,23 @@ const getBadgeImg = (gen, order) => {
     }
 };
 
-// Camino más corto entre dos nodos. BFS a secas: las aristas no tienen peso,
-// así que el primero que llega es el mínimo. Devuelve la lista de nodos
-// incluyendo origen y destino, o null si no hay ruta.
-//
-// `canEnter` deja fuera las casillas bloqueadas por medalla: la ruta las
-// rodea en vez de atravesarlas. El origen se acepta siempre —si la ficha ya
-// está ahí, da igual lo que pida la casilla— y el destino también, para poder
-// enseñar la ruta hasta un gimnasio aunque su puerta esté cerrada.
-function shortestPath(fromId, toId, adjacency, canEnter = () => true, blockedEdges = null) {
-    if (!fromId || !toId || !adjacency[fromId] || !adjacency[toId]) return null;
-    if (fromId === toId) return [fromId];
-
-    const prev = { [fromId]: null };
-    let frontier = [fromId];
-
-    while (frontier.length) {
-        const next = [];
-        for (const current of frontier) {
-            for (const neighbour of adjacency[current]) {
-                if (neighbour in prev) continue;
-                if (neighbour !== toId && !canEnter(neighbour)) continue;
-                if (blockedEdges?.has(`${current}|${neighbour}`)) continue;
-                prev[neighbour] = current;
-                if (neighbour === toId) {
-                    const path = [];
-                    let step = toId;
-                    while (step !== null) { path.push(step); step = prev[step]; }
-                    return path.reverse();
-                }
-                next.push(neighbour);
-            }
-        }
-        frontier = next;
-    }
-    return null;
-}
-
 // Color de cada jugador, por su posición en la partida. Es la misma paleta y el
 // mismo criterio que MapPlayer (el tablero del máster), para que la ficha de
 // alguien sea del mismo color se mire donde se mire.
-const PLAYER_COLORS = ['#e74c3c','#3498db','#27ae60','#f39c12','#9b59b6','#1abc9c','#e67e22','#e91e63'];
+export const PLAYER_COLORS = ['#e74c3c','#3498db','#27ae60','#f39c12','#9b59b6','#1abc9c','#e67e22','#e91e63'];
 
 // Reparto de las fichas que coinciden en una casilla. Una sola va justo encima
 // del punto; a partir de dos se abren en corro para que se vean todas. En
 // píxeles y no en %: los % de x e y van contra dimensiones distintas y un corro
 // en porcentaje saldría aplastado.
 const RING_RADIUS = 24;
-const ringOffset = (i, n) => {
+export const ringOffset = (i, n) => {
     if (n <= 1) return { dx: 0, dy: 0 };
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
     return { dx: Math.cos(angle) * RING_RADIUS, dy: Math.sin(angle) * RING_RADIUS };
 };
 
-const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, fly = false, canRoll = false, onRollMove, onFly }) => {
+const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, fly = false, canRoll = false, onRollMove, onFly, preview = null, onPreview }) => {
     const [gyms, setGyms]           = useState([]);
     const [board, setBoard]         = useState({ nodes: [], edges: [] });
     const [active, setActive]       = useState(null);   // líder abierto en el popup
@@ -199,14 +154,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         return map;
     }, [allNodes]);
 
-    const adjacency = useMemo(() => {
-        const adj = {};
-        allNodes.forEach(n => { adj[n.id] = []; });
-        board.edges.forEach(e => {
-            if (adj[e.from] && adj[e.to]) { adj[e.from].push(e.to); adj[e.to].push(e.from); }
-        });
-        return adj;
-    }, [allNodes, board.edges]);
+    const adjacency = useMemo(() => buildAdjacency(allNodes, board.edges), [allNodes, board.edges]);
 
     const hasBoard = board.nodes.length > 0;
     const startNode = board.nodes.find(n => n.type === 'start');
@@ -262,28 +210,8 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         return node.type === 'league' ? 'Liga Pokémon' : 'Ciudad';
     })();
 
-    // Motivo por el que una casilla está cerrada, o null si se puede pisar.
-    //
-    // La puerta abre con la medalla marcada **o cualquiera superior**: [3] la
-    // abren la 3, la 4… hasta la 8. No es un contador —tener tres medallas
-    // cualesquiera no basta— sino un umbral por número de medalla.
-    //
-    // Cuando hay varias marcadas manda la más alta, que es la más restrictiva:
-    // por eso la puerta de la Liga con [1..8] solo abre con la medalla 8.
-    //
-    // Las casillas `surf` van por la habilidad, no por medallas.
-    const lockReason = useMemo(() => (id) => {
-        const node = nodeById[id];
-        if (!node) return null;
-        if (node.type === 'surf' && !surf) return { kind: 'surf' };
-        const threshold = gateThreshold(node.requiredBadges);
-        if (threshold) {
-            let abierta = false;
-            for (let n = threshold; n <= TOTAL_BADGES; n++) if (hasBadge(n)) { abierta = true; break; }
-            if (!abierta) return { kind: 'badge', need: node.requiredBadges, threshold };
-        }
-        return null;
-    }, [nodeById, player, surf]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Motivo por el que una casilla está cerrada, o null si se puede pisar
+    const lockReason = useMemo(() => (id) => nodeLock(nodeById[id], player, surf), [nodeById, player, surf]);
 
     const canEnter = useMemo(() => (id) => !lockReason(id), [lockReason]);
 
@@ -328,6 +256,15 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         if (flying) return new Set(allNodes.filter(n => CITY_TYPES.has(n.type) && n.id !== posId).map(n => n.id));
         return die ? findReachable(posId, die, adjacency, nodeById, canEnter) : NO_NODES;
     }, [canRoll, flying, die, posId, allNodes, adjacency, nodeById, canEnter]);
+
+    // Lo que salió se anuncia en /map mientras se elige casilla. Se compara como
+    // texto: `reachable` es un Set nuevo con cada aviso del servidor, y mandarlo
+    // provoca otro aviso.
+    const announced = JSON.stringify({ die, flying, options: [...reachable].sort() });
+    useEffect(() => {
+        // Sin nada elegido solo se avisa si quedó un anuncio anterior por quitar
+        if (canRoll && (die || flying || preview)) onPreview?.(JSON.parse(announced));
+    }, [canRoll, announced]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // El mapa es más grande que la pantalla: para tirar hay que verse la ficha.
     const centerToken = () => {

@@ -12,6 +12,9 @@ class Game {
         // lo devuelven al pedir un cambio de turno; ver isStaleTurn.
         this.turnId = 0;
         this.currentView = 0;
+        // Lo que salió en el dado de avance mientras se elige casilla, para que
+        // /map lo anuncie: { playerId, die, flying, options }.
+        this.movePreview = null;
         this.battleOn = false;
         this.CurrentRival ={};
         this.weather = 'Normal';
@@ -458,6 +461,7 @@ class Game {
 
     nextTurn() {
         this.turnId += 1;
+        this.movePreview = null;
         // Antes de cambiar de jugador: los dados son de quien sale
         this.countBattleDice();
 
@@ -532,6 +536,7 @@ class Game {
 
     previousTurn() {
         this.turnId += 1;
+        this.movePreview = null;
         this.countBattleDice();
         const now = this.turnClock();
 
