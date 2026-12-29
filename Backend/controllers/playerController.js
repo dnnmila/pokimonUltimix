@@ -541,6 +541,9 @@ export const badgeWon  = async (req, res) => {
             game.ended = true;
             game.endedAt = Date.now();
             game.winner = player.id;
+            // Tampoco se pasa turno para esto: puntos y lugares finales
+            game.calculatePoints();
+            game.updatePlayerPositions();
             saveGame();
         }
         updateGameAndNotify();
@@ -571,6 +574,7 @@ export const badgeLost = async (req, res) => {
             game.endedAt = null;
             game.winner = null;
             game.paused = false;
+            game.updatePlayerPositions();
             saveGame();
         }
         updateGameAndNotify();

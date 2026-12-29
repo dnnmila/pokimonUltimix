@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SERVER_IP from '../config';
 import { getTrainerAvatar } from '../data/trainers';
-import { getGeneration } from '../data/generations';
+import { GENERATIONS, getGeneration } from '../data/generations';
 import { formatDate, formatTime } from '../formatGame';
 import { awards, gameDate, inPeriod, playerStats } from '../gameStats';
 import DiceTable from './DiceTable';
@@ -19,8 +19,11 @@ const MODES = [
 const COLUMNS = [
     { label: 'Jugó',       value: p => p.finished },
     { label: 'Ganó',       value: p => p.wins },
+    { label: '2.º',        value: p => p.seconds },
+    { label: '3.º',        value: p => p.thirds },
     { label: 'Perdió',     value: p => p.losses },
     { label: '% ganadas',  value: p => (p.winRate === null ? '—' : `${Math.round(p.winRate * 100)}%`) },
+    { label: 'Puntos',     value: p => p.points },
     { label: 'Medallas',   value: p => p.badges },
     { label: 'Capturas',   value: p => p.catches },
     { label: 'Niveles',    value: p => p.levels },
@@ -28,6 +31,47 @@ const COLUMNS = [
     { label: 'Dados',      value: p => p.rolls },
     { label: 'Promedio del dado', value: p => (p.average === null ? '—' : p.average.toFixed(2)) },
 ];
+
+const score = ({ won, lost }) => (won + lost ? `${won} – ${lost}` : '—');
+
+const BATTLE_COLUMNS = [
+    { label: 'Contra jugadores', value: p => score(p.battles.player) },
+    { label: 'Contra líderes',   value: p => score(p.battles.leader) },
+    { label: 'Contra salvajes',  value: p => score(p.battles.wild) },
+    { label: 'En eventos',       value: p => score(p.battles.event) },
+    { label: 'Todas',            value: p => score(p.allBattles) },
+];
+
+const PlayersTable = ({ players, columns }) => (
+    <div className="stats-table">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Jugador</th>
+                    {columns.map(c => <th key={c.label} scope="col">{c.label}</th>)}
+                </tr>
+            </thead>
+            <tbody>
+                {players.map(p => (
+                    <tr key={p.name}>
+                        <th scope="row">
+                            <span className="stats-avatar"
+                                  style={{ backgroundImage: `url(${getTrainerAvatar(p.name)})` }} />
+                            {p.name}
+                        </th>
+                        {columns.map(c => <td key={c.label}>{c.value(p)}</td>)}
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    </div>
+);
+
+// Con resultado, en orden de llegada; a medias, solo quiénes jugaban
+const lineUp = (game) => (game.ended
+    ? [...game.players].sort((a, b) => a.place - b.place)
+        .map(p => `${p.place}.º ${p.name} (${p.points})`).join(' · ')
+    : game.players.map(p => p.name).join(', '));
 
 const Stats = () => {
     const navigate = useNavigate();
@@ -52,6 +96,10 @@ const Stats = () => {
     const stats = useMemo(() => playerStats(games), [games]);
     const prizes = useMemo(() => awards(stats, games), [stats, games]);
     const finished = games.filter(g => g.ended).length;
+    const fighters = stats.filter(p => p.allBattles.won + p.allBattles.lost > 0);
+    const maps = GENERATIONS
+        .map(g => ({ ...g, played: games.filter(x => getGeneration(x.generation).gen === g.gen).length }))
+        .filter(g => g.map || g.played);
 
     // Al día 1: restar un mes al 31 de marzo daría otra vez marzo
     const step = (n) => setAnchor(a => (mode === 'year'
@@ -122,31 +170,25 @@ const Stats = () => {
                     </div>
 
                     <div className="pt-dice-title">Jugadores</div>
-                    <div className="stats-table">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Jugador</th>
-                                    {COLUMNS.map(c => <th key={c.label} scope="col">{c.label}</th>)}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {stats.map(p => (
-                                    <tr key={p.name}>
-                                        <th scope="row">
-                                            <span className="stats-avatar"
-                                                  style={{ backgroundImage: `url(${getTrainerAvatar(p.name)})` }} />
-                                            {p.name}
-                                        </th>
-                                        {COLUMNS.map(c => <td key={c.label}>{c.value(p)}</td>)}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <PlayersTable players={stats} columns={COLUMNS} />
                     <div className="stats-note">
-                        Jugó, ganó y perdió cuentan solo las partidas terminadas. Lo demás suma también las que
-                        quedaron a medias.
+                        Jugó, ganó, los lugares, perdió y los puntos cuentan solo las partidas terminadas. Lo demás
+                        suma también las que quedaron a medias.
+                    </div>
+
+                    {fighters.length > 0 && (
+                        <>
+                            <div className="pt-dice-title">Batallas</div>
+                            <PlayersTable players={fighters} columns={BATTLE_COLUMNS} />
+                            <div className="stats-note">
+                                Ganadas – perdidas. Cada combate entre dos Pokémon cuenta por separado.
+                            </div>
+                        </>
+                    )}
+
+                    <div className="pt-dice-title">Mapas</div>
+                    <div className="stats-tiles">
+                        {maps.map(m => <div key={m.gen}><b>{m.played}</b>{m.region}</div>)}
                     </div>
 
                     {prizes.length > 0 && (
@@ -175,7 +217,7 @@ const Stats = () => {
                                     <span>
                                         {formatDate(gameDate(g))} · {getGeneration(g.generation).region} · Ronda {g.round} · {formatTime(g.timePlayed)}
                                     </span>
-                                    <span>{g.players.map(p => p.name).join(', ')}</span>
+                                    <span>{lineUp(g)}</span>
                                 </div>
                                 {asking === g.id ? (
                                     <div className="stats-game-ask">

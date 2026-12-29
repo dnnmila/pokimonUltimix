@@ -992,6 +992,8 @@ export const endGame = async (req, res) => {
         game.paused = true;
         game.pausedAt = null;
         game.players.forEach(p => { p.turnStartTime = null; });
+        game.calculatePoints();
+        game.updatePlayerPositions();
         saveGame();
         await updateGameAndNotify(game);
         res.status(200).json({ ended: true });

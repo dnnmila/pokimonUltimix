@@ -3,6 +3,7 @@
 
 const FACES = [1, 2, 3, 4, 5, 6];
 const DICE = ['move', 'battle', 'capture'];
+const RIVALS = ['player', 'leader', 'wild', 'event'];
 
 // Con menos tiradas la media es casualidad y no suerte
 const MIN_ROLLS = 30;
@@ -18,19 +19,23 @@ export const inPeriod = (game, mode, anchor) => {
         && (mode === 'year' || d.getMonth() === anchor.getMonth());
 };
 
+const emptyBattles = () => Object.fromEntries(RIVALS.map(k => [k, { won: 0, lost: 0 }]));
+
 const emptyRolls = () => Object.fromEntries(DICE.map(k => [k, Object.fromEntries(FACES.map(f => [f, 0]))]));
 
 export const faceTotal = (player, face) => DICE.reduce((sum, k) => sum + (player.diceRolls[k][face] || 0), 0);
 const rollsOf = (player) => FACES.reduce((sum, f) => sum + faceTotal(player, f), 0);
 
-// Una fila por jugador. Ganar y perder salen solo de partidas terminadas; las
-// medallas, capturas, niveles y dados suman también los de las que no se acabaron.
+// Una fila por jugador. Ganar, perder, los lugares y los puntos salen solo de
+// partidas terminadas, que son las que tienen resultado; las medallas, batallas,
+// capturas, niveles y dados suman también los de las que no se acabaron.
 export const playerStats = (games) => {
     const byName = new Map();
     for (const game of games) {
         for (const p of game.players) {
             if (!byName.has(p.name)) byName.set(p.name, {
                 id: p.name, name: p.name, games: 0, finished: 0, wins: 0, losses: 0,
+                seconds: 0, thirds: 0, points: 0, battles: emptyBattles(),
                 badges: 0, catches: 0, levels: 0, gymLosses: 0, timeSpent: 0, diceRolls: emptyRolls(),
             });
             const s = byName.get(p.name);
@@ -38,12 +43,16 @@ export const playerStats = (games) => {
             if (game.ended) {
                 s.finished += 1;
                 s[game.winner === p.name ? 'wins' : 'losses'] += 1;
+                if (p.place === 2) s.seconds += 1;
+                if (p.place === 3) s.thirds += 1;
+                s.points += p.points;
             }
             s.badges += p.badges;
             s.catches += p.catches.length;
             s.levels += p.levels;
             s.gymLosses += p.gymLosses;
             s.timeSpent += p.timeSpent;
+            for (const k of RIVALS) for (const r of ['won', 'lost']) s.battles[k][r] += p.battles?.[k]?.[r] || 0;
             for (const k of DICE) for (const f of FACES) s.diceRolls[k][f] += p.diceRolls?.[k]?.[f] || 0;
         }
     }
@@ -53,6 +62,9 @@ export const playerStats = (games) => {
             return {
                 ...s,
                 rolls,
+                allBattles: RIVALS.reduce((sum, k) => ({
+                    won: sum.won + s.battles[k].won, lost: sum.lost + s.battles[k].lost,
+                }), { won: 0, lost: 0 }),
                 winRate: s.finished ? s.wins / s.finished : null,
                 average: rolls ? FACES.reduce((sum, f) => sum + f * faceTotal(s, f), 0) / rolls : null,
             };
@@ -86,7 +98,9 @@ export const awards = (stats, games) => {
     return [
         best('Más victorias', stats, p => p.wins, count('partida ganada', 'partidas ganadas')),
         best('Más derrotas', stats, p => p.losses, count('partida perdida', 'partidas perdidas')),
+        best('Más puntos', stats, p => p.points, count('punto', 'puntos')),
         best('Más medallas', stats, p => p.badges, count('medalla', 'medallas')),
+        best('Rey de los duelos', stats, p => p.battles.player.won, count('batalla ganada a otro jugador', 'batallas ganadas a otros jugadores')),
         best('El cazador', stats, p => p.catches, count('Pokémon', 'Pokémon')),
         best('El entrenador', stats, p => p.levels, count('nivel subido', 'niveles subidos')),
         best('Cliente del gimnasio', stats, p => p.gymLosses, count('derrota contra líderes', 'derrotas contra líderes')),
@@ -95,6 +109,7 @@ export const awards = (stats, games) => {
         rolled.length > 1 ? best('El más salado', rolled, p => p.average, average, -1) : null,
         best('Más seises', stats, p => faceTotal(p, 6), count('seis', 'seises')),
         best('Más unos', stats, p => faceTotal(p, 1), count('uno', 'unos')),
+        best('Más unos en batalla', stats, p => p.diceRolls.battle[1], count('uno', 'unos')),
         best('El más lento', stats, p => Math.round(p.timeSpent / p.games / 60), n => `${n} min por partida`),
         favourite && favourite.n > 1
             ? { title: 'Pokémon favorito', names: [favourite.name], text: `capturado ${favourite.n} veces` }
