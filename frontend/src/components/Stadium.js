@@ -602,13 +602,13 @@ const Stadium = ({game, player, rival, onHandleBattlePokemon, onHandleBattleAtta
         return `status_battle rotate-x ${status} ${rivalStatus === status ? 'statusActive' : ''}`;
     };
 
+    // Solo la pantalla: en el servidor los limpia el cambio de fase, que antes
+    // los suma al conteo. Mandarlos vacíos desde aquí los borraría sin contar.
     const resetDice = () => {
         setMyDiceRows([null]);
         setRivalDiceRows([null]);
         setMyLocked(false);
         setRivalLocked(false);
-        onHandleDice('MyPlayer', 0, []);
-        onHandleDice('Rival', 0, []);
     };
 
     const handleRematch = () => {
@@ -642,7 +642,7 @@ const Stadium = ({game, player, rival, onHandleBattlePokemon, onHandleBattleAtta
             
             {player && myPokemonSelected === 'false'  && (
             <div className="player-stadium-main anim-slide-left">
-                <div className="player-name">{player.name}</div>
+                <div className="player-name">{displayName(player)}</div>
                 <div className="player_team">
                 {(player.pokemons || []).map((pokemon) => (
                     <PokemonBattleListed key = {player.name + pokemon.id} pokemon={pokemon}  SelectPokemon={handleSelectMyPokemon} generation={generation}/>

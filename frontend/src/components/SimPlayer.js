@@ -17,7 +17,7 @@ import ModalUnderground from "./modals/ModalUnderground";
 import ModalAttach from "./modals/ModalAttach";
 import ModalMote from "./modals/ModalMote";
 import PokemonName from "./PokemonName";
-import { displayName, nameTitle } from "../moteName";
+import { displayName, nameTitle, playerNick } from "../moteName";
 import ModalSettings from "./modals/ModalSettings";
 import { getTrainerImage, getTrainerAvatar } from "../data/trainers";
 import SimThemeCurtain, { useSimCurtain } from "./SimThemeCurtain";
@@ -43,6 +43,8 @@ import ModalRulesCard from "./modals/ModalRulesCard";
 import ModalHelp from "./modals/ModalHelp";
 import ModalMegaBattle from "./modals/ModalMegaBattle";
 import ModalInteractiveMap from "./modals/ModalInteractiveMap";
+import ModalCaptureRoll from "./modals/ModalCaptureRoll";
+import DiceHistogram, { DICE_KINDS, TOTAL_KIND, maxFaceCount, totalRolls } from "./DiceHistogram";
 import { rollTMs, tmPowerFor, TMS_BY_ID } from "../data/tms";
 import { rollZCrystals, zMoveFor, Z_BY_ID } from "../data/zmoves";
 import { getTeraBonus, rollTeraOrbs, TERA_BY_ID } from "../data/teraTypes";
@@ -142,7 +144,7 @@ const battleForm = (pkm) => {
     };
 };
 
-const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onToggleSurf }) => {
+const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onCaptureRoll }) => {
     const { playerId } = useParams();
 
     // El audio del reproductor vive fuera de React para que la música no se
@@ -250,6 +252,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     // Pokémon al que se le está poniendo mote (se guarda el id, no el objeto:
     // el equipo se repinta con cada gameUpdated y el objeto quedaría viejo)
     const [motePkmId, setMotePkmId] = useState(null);
+    const [showMyMote, setShowMyMote] = useState(false);   // apodo del propio jugador
     // Carta de campo abierta a tamaño completo para leer su efecto
     const [expandedField, setExpandedField] = useState(null);
     const [showTypeChart, setShowTypeChart] = useState(false);
@@ -367,7 +370,10 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     const [evolvingPkm, setEvolvingPkm] = useState(null);
     const [showAllPlayers, setShowAllPlayers] = useState(false);
     const [showFrontierModal, setShowFrontierModal] = useState(false);
-    const [showCapturePrompt, setShowCapturePrompt] = useState(false);
+    // Tirada de captura abierta: { source, pokedex? }. `source` dice de dónde viene
+    // —'wild' (sin pelear), 'battle', 'horde', 'raid' o 'contest'— y con eso qué
+    // rebaja lleva y qué hay que cerrar al terminar.
+    const [captureFrom, setCaptureFrom] = useState(null);
     const [showReplaceModal, setShowReplaceModal] = useState(false);
     const [pendingCapturePokedex, setPendingCapturePokedex] = useState(null);
 
@@ -375,6 +381,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     // en localStorage y no viaja al backend, así cada jugador deja su tablet
     // como quiera sin tocar a los demás.
     const [showSettings, setShowSettings] = useState(false);
+    const [showDice, setShowDice] = useState(false);
     const [theme, setTheme] = useState(() => readTheme(playerId));
 
     // La ruta lleva el playerId, así que al cambiar de jugador sin desmontar el
@@ -400,6 +407,18 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     };
     const [showBadgePrompt, setShowBadgePrompt] = useState(false);
     const isMyTurn = game.players[game.currentTurn]?.id === playerId;
+    // Dado de avance: uno por turno, y no después de pelear (ver Player.canRollMove)
+    const canRollMove = isMyTurn && MAP_GENERATIONS.includes(game.generation || 1)
+        && !player?.hasMoved && !player?.foughtThisTurn;
+    // Surf abre las casillas de agua: hace falta la medalla 6 o una superior Y
+    // llevar en el equipo un Pokémon que lo tenga.
+    const teamHas = (ability) => (player?.pokemons || []).some(pkm =>
+        pokemonList.find(p => p.pokedex === pkm.pokedex)?.abilities?.includes(ability));
+    const hasSurf = [6, 7, 8].some(n => player?.[`badge${n}`]) && teamHas('Surf');
+    // Volar: ir a cualquier ciudad en vez de tirar el dado. Medalla 3 o superior Y
+    // un Pokémon con Fly.
+    const hasFly = [3, 4, 5, 6, 7, 8].some(n => player?.[`badge${n}`]) && teamHas('Fly');
+    const rollLabel = hasFly ? '🎲 Tirar dado o volar 🕊️' : '🎲 Tirar dado';
 
     // Una sola condición para las dos pantallas: la usan tanto el bloque del
     // setup como el botón flotante de la tabla de tipos, que solo sale cuando
@@ -482,13 +501,21 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             turnAlertTimer.current = setTimeout(() => {
                 if (turnAudio.current) turnAudio.current.play().catch(console.warn);
             }, 5000);
+        } else {
+            // El turno se fue sin contestar al aviso (el máster lo movió): ya no
+            // toca, así que se quita junto con su música
+            stopTurnAlert();
+            setShowTurnModal(false);
         }
         return () => clearTimeout(turnAlertTimer.current);
-    }, [game.currentTurn]);
+        // `isMyTurn` y no `game.currentTurn`: antes de llegar la partida ese vale 0,
+        // así que al primer jugador no le cambiaba y se quedaba sin aviso
+    }, [isMyTurn]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Único punto que borra el salvaje encontrado. Se declara aquí arriba —antes
     // del `return` de "jugador no encontrado"— porque lo usa el efecto de turno.
     const clearWildFound = () => {
+        setCaptureFrom(null);
         setWildFoundId('');
         setWildPokemonId('');
         setWildSuggestions([]);
@@ -620,7 +647,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 // sopesar: el nivel se aplica solo y la captura se ofrece sola.
                 if (canLevelUp && canCatch) setWildChoice(true);
                 else if (canLevelUp) grantLevel(myPokemon);
-                else if (canCatch) setShowCapturePrompt(true);
+                else if (canCatch) setCaptureFrom({ source: 'battle' });
             }
             // En el rodaje nadie se queda debilitado: la carta reanima al final,
             // así que lo más simple es no tumbarlo.
@@ -1182,6 +1209,18 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         }
     };
 
+    const handleSetMyMote = async (mote) => {
+        try {
+            await fetch(`${SERVER_IP}/set-player-mote`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ playerId, mote })
+            });
+        } catch (err) {
+            console.error('Error al poner el apodo:', err);
+        }
+    };
+
     // `kind` es 'buy' salvo que sea una venta de carta, que en vez de cobrar
     // paga. La resta o la suma la hace el backend al aprobar, no esto.
     // `extra` lo usa el Caramelo Raro para decir a qué Pokémon va: el máster
@@ -1683,7 +1722,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         setRivalDiceRows([null]);
         setMyLocked(false);
         setRivalLocked(false);
-        setShowCapturePrompt(false);
+        setCaptureFrom(null);
         setWildChoice(false);
         setExpandedField(null);
     };
@@ -1710,7 +1749,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         setRivalAttack(undefined);
         setMyStatus('Normal');
         setRivalStatus('Normal');
-        setShowCapturePrompt(false);
+        setCaptureFrom(null);
         setWildChoice(false);
         setExpandedField(null);
     };
@@ -1719,7 +1758,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         if (!pokedexId) return;
         if (player.pokemons.length >= 6) {
             setPendingCapturePokedex(pokedexId);
-            setShowCapturePrompt(false);
+            setCaptureFrom(null);
             setShowReplaceModal(true);
             return;
         }
@@ -1733,16 +1772,21 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         setPendingCapturePokedex(null);
     };
 
-    const handleCaptureDirect = async () => {
-        await handleAddToTeam(wildFoundId);
+    // Cierra la tirada de captura. Atrapado o no, cada origen recoge lo suyo.
+    const handleCaptureResult = async (caught) => {
+        const { source, pokedex } = capture;
+        setCaptureFrom(null);
         // Solo se cierra el modal: la ficha del salvaje se queda en el setup
-        setShowWildModal(false);
+        if (source === 'wild') setShowWildModal(false);
+        if (source === 'horde') return handleHordeCatch(caught);
+        if (caught) await handleAddToTeam(pokedex);
+        if (source === 'raid') await handleRaidClose();
     };
 
     const runNextTurn = () => {
         // La música es de este turno: no sigue sonando sobre el del siguiente
         stopMusic();
-        onNextTurn();
+        onNextTurn(playerId);
     };
 
     // Salir con un reto abierto es rendirse, así que se avisa antes y con el
@@ -1827,11 +1871,18 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             setRoyaleSetupOpen(false);
             onRoyaleClear(player.id);
         }
-        setShowCapturePrompt(false);
+        setCaptureFrom(null);
         setWildChoice(false);
         setShowReplaceModal(false);
         setPendingCapturePokedex(null);
         if (isMyTurn && game.battlePublic) onToggleBattlePublic();
+    };
+
+    // runNewSimulation cierra también el mapa: quien quiera abrirlo, después.
+    const closeTurnModal = () => {
+        stopTurnAlert();
+        setShowTurnModal(false);
+        runNewSimulation();
     };
 
     // Con un reto abierto, volver al home es rendirse: mismo aviso que en Next
@@ -2058,7 +2109,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     const raidParticipants = [...new Set(
         (raid?.team || [])
             .filter(slot => slot && !slot.wild && slot.ownerName)
-            .map(slot => slot.ownerName)
+            .map(slot => playerNick(game.players, slot.ownerName))
     )];
 
     // El jefe entra transformado. Con forma G-Max propia ya viene con su token y
@@ -2464,6 +2515,29 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     // tendría de dónde revertir ni a qué subir de nivel.
     const capturablePokedex = (pkm) => pkm?.basePokedex || pkm?.pokedex;
 
+    // Todo lo que necesita la tirada de captura abierta. Las rebajas son solo de
+    // esta tirada: derrotarlo resta 2, y los eventos restan el bono de su carta.
+    const capture = (() => {
+        if (!captureFrom) return null;
+        const { source } = captureFrom;
+        const pokedex = {
+            wild:    wildFoundId,
+            battle:  capturablePokedex(rivalPokemon),
+            horde:   horde?.wild?.pokedex,
+            raid:    raid?.basePokedex,
+            contest: captureFrom.pokedex,
+        }[source];
+        if (!pokedex) return null;
+        const discounts = {
+            battle:  [{ label: 'por derrotarlo', amount: 2 }],
+            horde:   [{ label: 'por la horda', amount: hordeWins }],
+            raid:    [{ label: 'por la incursión', amount: 3 }],
+            contest: [{ label: 'por el concurso', amount: 2 }],
+        }[source] || [];
+        const info = pokemonList.find(p => p.pokedex === pokedex);
+        return { source, pokedex, discounts, name: info?.name || pokedex, catchValue: info?.catchValue };
+    })();
+
     // ── Combate Mega ────────────────────────────────────────────────────────
     // Solo monta el rival; a partir de ahí es una batalla salvaje corriente y el
     // flujo de siempre se encarga del resto.
@@ -2604,8 +2678,17 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                                    src={mascot.anim || mascot.still}
                                    alt="" />
                             : <div className="turn-modal-icon">⚡</div>}
-                        <div className="turn-modal-text">¡Es tu turno,<br /><span>{player.name}</span>!</div>
-                        <button className="turn-modal-btn" onClick={() => { stopTurnAlert(); setShowTurnModal(false); runNewSimulation(); }}>OK</button>
+                        <div className="turn-modal-text">¡Es tu turno,<br /><span>{displayName(player)}</span>!</div>
+                        {canRollMove ? (
+                            <div className="turn-modal-actions">
+                                <button className="turn-modal-btn" onClick={() => { closeTurnModal(); setShowMap(true); }}>{rollLabel}</button>
+                                {/* Comprar, curar o retar donde ya estás: el dado
+                                    sigue disponible en la barra de abajo */}
+                                <button className="turn-modal-btn turn-modal-btn--alt" onClick={closeTurnModal}>Hacer algo antes</button>
+                            </div>
+                        ) : (
+                            <button className="turn-modal-btn" onClick={closeTurnModal}>OK</button>
+                        )}
                     </div>
                 </div>
             )}
@@ -2727,7 +2810,11 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 player={player}
                 players={game.players || []}
                 onMovePlayer={(nodeId) => onMovePlayerMap?.(playerId, nodeId)}
-                onToggleSurf={(value) => onToggleSurf?.(playerId, value)}
+                canRoll={canRollMove}
+                onRollMove={(die, nodeId) => onRollMove(playerId, die, nodeId)}
+                surf={hasSurf}
+                fly={hasFly}
+                onFly={(nodeId) => onFlyMove(playerId, nodeId)}
             />
             <ModalTMCatalog show={showTMCatalog} onClose={() => setShowTMCatalog(false)} />
             <ModalEvents
@@ -2872,7 +2959,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 player={player}
                 pokemonImg={(pkm) => getPokemonImg(pkm.pokedex) || getSafePkmImg(pkm.pokedex, generation)}
                 tokenImg={(pokedex) => getSafePkmImg(pokedex, generation)}
-                onCatch={handleAddToTeam}
+                onCatch={(pokedex) => setCaptureFrom({ source: 'contest', pokedex })}
                 onOpenRules={() => setRaidRulesOpen('contest')}
                 onMirror={publishEventMirror}
             />
@@ -3371,17 +3458,17 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                         </div>
 
                         <div className="raid-round-note">
-                            Tira la captura con ese bono y marca cómo te fue.
+                            El bono ya va descontado en la tirada.
                         </div>
 
                         <div className="raid-result-actions">
                             <button className="raid-setup-btn raid-setup-btn--main"
-                                    onClick={() => handleHordeCatch(true)}>
-                                ¡Capturado! ({horde.wild?.name})
+                                    onClick={() => setCaptureFrom({ source: 'horde' })}>
+                                Tirar captura ({horde.wild?.name})
                             </button>
                             <button className="raid-setup-btn raid-setup-btn--ghost"
                                     onClick={() => handleHordeCatch(false)}>
-                                Se escapó
+                                Dejarlo ir
                             </button>
                         </div>
                     </div>
@@ -3514,7 +3601,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                             {raid.rounds.map((r, i) => (
                                 <div className="raid-result-row" key={i}>
                                     <span className="raid-result-who">
-                                        {r.attacker}{r.ownerName ? ` · ${r.ownerName}` : ''}
+                                        {r.attacker}{r.ownerName ? ` · ${playerNick(game.players, r.ownerName)}` : ''}
                                     </span>
                                     <span className="raid-result-nums">{r.hostTotal} — {r.bossTotal}</span>
                                 </div>
@@ -3555,7 +3642,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                                     )}
                                 </div>
                                 <div className="raid-round-note">
-                                    Tira la captura con el +3 antes de darle al botón.
+                                    El +3 ya va descontado en la tirada.
                                 </div>
                             </>
                         ) : (
@@ -3573,12 +3660,12 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                         <div className="raid-result-actions">
                             {raid.result === 'win' && (
                                 <button className="raid-setup-btn raid-setup-btn--main"
-                                        onClick={async () => { await handleAddToTeam(raid.basePokedex); await handleRaidClose(); }}>
-                                    Capturar a {raid.baseName}
+                                        onClick={() => setCaptureFrom({ source: 'raid' })}>
+                                    Tirar captura de {raid.baseName}
                                 </button>
                             )}
                             <button className="raid-setup-btn raid-setup-btn--ghost" onClick={handleRaidClose}>
-                                {raid.result === 'win' ? 'Se escapó' : 'Cerrar'}
+                                {raid.result === 'win' ? 'Dejarlo ir' : 'Cerrar'}
                             </button>
                         </div>
                     </div>
@@ -3681,6 +3768,14 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 pokemon={player?.pokemons?.find(p => p.id === motePkmId)}
                 onSave={(mote) => handleSetMote(motePkmId, mote)}
             />
+            <ModalMote
+                show={showMyMote}
+                onClose={() => setShowMyMote(false)}
+                pokemon={player}
+                img={getTrainerAvatar(player.name)}
+                hint={`Es solo para esta partida: en las estadísticas sigues siendo ${player.name}.`}
+                onSave={handleSetMyMote}
+            />
 
             {/* Modal info pokemon salvaje */}
             {showWildModal && wildChain && (
@@ -3754,7 +3849,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                                 <span className="sim-wild-modal-action-label">Pelear</span>
                             </div>
                             <div className="sim-wild-modal-action">
-                                <button className="sim-wild-modal-capture" onClick={handleCaptureDirect} title="Capturar" />
+                                <button className="sim-wild-modal-capture" onClick={() => setCaptureFrom({ source: 'wild' })} title="Capturar" />
                                 <span className="sim-wild-modal-action-label">Capturar</span>
                             </div>
                             {/* Huir por 1 moneda: fuera de turno ni se pinta */}
@@ -3792,7 +3887,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                                                 setShowOtherRivals(false);
                                             })}>
                                             <div className="sim-player-rival-img" style={{ backgroundImage: `url(${getTrainerImage(p.name)})` }} />
-                                            <div className="sim-player-rival-name">{p.name}</div>
+                                            <div className="sim-player-rival-name">{displayName(p)}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -3823,7 +3918,16 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                                 <span className="sim-hud-trainer-gear">⚙</span>
                             </div>
                             <div className="sim-hud-trainer-meta">
-                                <div className="sim-hud-trainer-name">{player.name}</div>
+                                {/* El nombre abre el apodo, como en las tarjetas del equipo;
+                                    el resto de la ficha sigue abriendo los ajustes */}
+                                <div className="sim-hud-trainer-name"
+                                     role="button"
+                                     tabIndex={0}
+                                     title={`${nameTitle(player)} — toca para ponerte un apodo`}
+                                     onClick={(e) => { e.stopPropagation(); setShowMyMote(true); }}
+                                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setShowMyMote(true); } }}>
+                                    {displayName(player)} <i aria-hidden="true">✎</i>
+                                </div>
                                 <div className="sim-hud-trainer-coins">${player.coins}</div>
                             </div>
                         </div>
@@ -3846,6 +3950,19 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                                 })}
                             </div>
                         </div>
+
+                        {/* Cuántos dados lleva tirados de cada tipo; al tocarlo,
+                            cuántas veces salió cada cara */}
+                        <button className="sim-hud-dice" onClick={() => setShowDice(true)} title="Ver mis dados">
+                            <span className="sim-hud-dice-title">🎲 Mis dados · {totalRolls(player, TOTAL_KIND.id)}</span>
+                            <span className="sim-hud-dice-row">
+                                {DICE_KINDS.map(k => (
+                                    <span key={k.id} className="sim-hud-dice-kind">
+                                        <b>{totalRolls(player, k.id)}</b>{k.label}
+                                    </span>
+                                ))}
+                            </span>
+                        </button>
                     </header>
 
                     {/* ── Equipo: las seis en una fila ──────────────────────── */}
@@ -4036,6 +4153,11 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                             <MusicPlayer variant="tool" />
                         </div>
 
+                        {canRollMove && (
+                            <div className="sim-hud-next sim-hud-roll" onClick={() => setShowMap(true)}>
+                                {rollLabel}
+                            </div>
+                        )}
                         {isMyTurn && (
                             <div className="sim-hud-next" onClick={handleNextTurn}>
                                 Next Turn <span>→</span>
@@ -4305,7 +4427,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 salvaje cuesta algo. En el resto de combates no hay nada que
                 sopesar y sube solo. */}
             {wildChoice && (
-                <div className="modal-backdrop" onClick={() => { setWildChoice(false); setShowCapturePrompt(true); }}>
+                <div className="modal-backdrop" onClick={() => { setWildChoice(false); setCaptureFrom({ source: 'battle' }); }}>
                     <div className="levelup-prompt sim-wild-choice" onClick={e => e.stopPropagation()}>
                         <div className="levelup-prompt-title">¡Victoria!</div>
                         <div className="levelup-prompt-msg">
@@ -4321,26 +4443,25 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                                 Sí
                             </button>
                             <button className="levelup-btn-no"
-                                    onClick={() => { setWildChoice(false); setShowCapturePrompt(true); }}>
+                                    onClick={() => { setWildChoice(false); setCaptureFrom({ source: 'battle' }); }}>
                                 No
                             </button>
                         </div>
                     </div>
                 </div>
             )}
-            {showCapturePrompt && (
-                <div className="modal-backdrop" onClick={() => setShowCapturePrompt(false)}>
-                    <div className="levelup-prompt" onClick={e => e.stopPropagation()}>
-                        <div className="levelup-prompt-title">¡Capturar!</div>
-                        <div className="levelup-prompt-msg">
-                            ¿Agregar <strong>{rivalPokemon?.name}</strong> al equipo?
-                        </div>
-                        <div className="levelup-prompt-buttons">
-                            <button className="levelup-btn-yes" onClick={() => { setShowCapturePrompt(false); handleAddToTeam(capturablePokedex(rivalPokemon)); }}>Sí</button>
-                            <button className="levelup-btn-no" onClick={() => setShowCapturePrompt(false)}>No</button>
-                        </div>
-                    </div>
-                </div>
+            {capture && (
+                <ModalCaptureRoll
+                    key={`${capture.source}-${capture.pokedex}`}
+                    name={capture.name}
+                    img={getPokemonImg(capture.pokedex) || getSafePkmImg(capture.pokedex, generation)}
+                    catchValue={capture.catchValue}
+                    discounts={capture.discounts}
+                    used={(player.captureTried || []).includes(capture.pokedex)}
+                    onRoll={(die) => onCaptureRoll(playerId, die, capture.pokedex)}
+                    onResult={handleCaptureResult}
+                    onClose={() => setCaptureFrom(null)}
+                />
             )}
             {showReplaceModal && (
                 <div className="modal-backdrop">
@@ -4437,7 +4558,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                     <div className="levelup-prompt" onClick={e => e.stopPropagation()}>
                         <div className="levelup-prompt-title">¡Medalla!</div>
                         <div className="levelup-prompt-msg">
-                            ¡Derrotaste a {rival?.name}!<br />
+                            ¡Derrotaste a {displayName(rival)}!<br />
                             {/* Del Alto Mando basta con ganarle a UNO —el que
                                 elija el jugador—, así que la medalla 9 se
                                 ofrece igual que la de cualquier gimnasio. */}
@@ -4541,6 +4662,27 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             )}
             <ModalEvolveChoice show={showEvolveModal} options={evolveOptions} onSelect={handleEvolveSelect} onClose={() => setShowEvolveModal(false)} />
 
+            {showDice && (
+                <div className="modal-backdrop" onClick={() => setShowDice(false)}>
+                    <div className="sim-dice-modal" onClick={e => e.stopPropagation()}>
+                        <div className="sim-dice-modal-title">Mis dados</div>
+                        {[...DICE_KINDS, TOTAL_KIND].map(k => (
+                            <div key={k.id} className={`sim-dice-modal-row ${k === TOTAL_KIND ? 'is-total' : ''}`}>
+                                <div className="sim-dice-modal-kind">
+                                    {k.label}
+                                    <span>{totalRolls(player, k.id)} dados</span>
+                                </div>
+                                <DiceHistogram player={player} kind={k.id}
+                                               max={maxFaceCount([player], k === TOTAL_KIND ? [TOTAL_KIND] : DICE_KINDS)} />
+                            </div>
+                        ))}
+                        <div className="sim-dice-modal-note">
+                            Los dados de batalla se suman al terminar cada combate.
+                        </div>
+                        <button className="levelup-btn-yes" onClick={() => setShowDice(false)}>Cerrar</button>
+                    </div>
+                </div>
+            )}
             {showAllPlayers && (
                 <div className="modal-backdrop" onClick={() => setShowAllPlayers(false)}>
                     <div className="sim-allplayers-modal" onClick={e => e.stopPropagation()}>

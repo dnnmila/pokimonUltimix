@@ -100,3 +100,17 @@
         transform: scale(0.97);
     }
 }
+
+.turn-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8rem;
+}
+
+// Secundario: hacer algo antes de tirar el dado de avance
+.sim-player .turn-modal-btn.turn-modal-btn--alt {
+    background: transparent;
+    color: inherit;
+    border: 2px solid currentColor;
+}

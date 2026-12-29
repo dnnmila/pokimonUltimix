@@ -1,3 +1,5 @@
+import { playerPlaces, playerPoints } from '../points.js';
+
 class Game {
     constructor(id) {
         this.id = id;
@@ -6,6 +8,9 @@ class Game {
         this.rivals = [];
         this.time = 0;
         this.currentTurn = 0;
+        // Cambia cada vez que el turno se mueve, adelante o atrás. Las pantallas
+        // lo devuelven al pedir un cambio de turno; ver isStaleTurn.
+        this.turnId = 0;
         this.currentView = 0;
         this.battleOn = false;
         this.CurrentRival ={};
@@ -53,6 +58,11 @@ class Game {
         this.pausedAt = null;
         this.ended = false;
         this.winner = null;
+        // Fechas de la partida en milisegundos: cuándo empezó, cuándo la ganó
+        // alguien y cuándo se guardó por última vez.
+        this.createdAt = null;
+        this.endedAt = null;
+        this.savedAt = null;
         this.badgeHistory = [];
         // Derrotas contra líderes:
         //   { round, timestamp, playerId, playerName, badge, gymName,
@@ -70,6 +80,11 @@ class Game {
         // nombre porque la línea de tiempo pinta su sprite. Ver recordCatch en
         // playerController.
         this.catchHistory = [];
+        // Combates resueltos, uno por cada tirada de dados:
+        //   { round, timestamp, playerName, rivalName, kind, won }
+        // `kind` es 'player', 'leader', 'wild' o 'event'. Contra otro jugador hay
+        // una sola entrada, la de quien tenía el turno. Ver recordBattle.
+        this.battleHistory = [];
         // Incursión Max en curso, o null. La lleva un solo jugador (el host) y
         // guarda el marcador acumulado de los cuatro combates. Vive aquí y no en
         // el SimPlayer para que el espejo del marcador la vea y para que
@@ -286,6 +301,45 @@ class Game {
         }
     }
 
+    // Pasa los dados de la ronda al conteo del jugador en turno. Se llama justo
+    // antes de limpiarlos y no con cada toque: así corregir una cara con ↺ no
+    // cuenta dos veces. Los del rival no se cuentan, los tire quien los tire.
+    countBattleDice() {
+        const player = this.players[this.currentTurn];
+        this.recordBattle(player);
+        for (const face of this.myPlayerDiceRows || []) {
+            if (player && face >= 1 && face <= 6) player.countDie('battle', face);
+        }
+        this.myPlayerDiceRows = [];
+    }
+
+    // Apunta quién ganó la ronda que se cierra. Va con el conteo de dados y no en
+    // la tablet por lo mismo: corregir una cara no cuenta dos veces. Hacen falta
+    // los dados de los dos lados; un empate no lo gana nadie y no se apunta.
+    recordBattle(player) {
+        if (!player || !this.myPlayerDiceRows?.length || !this.myRivalDiceRows?.length) return;
+        if (this.myPlayerTotal === this.myRivalTotal) return;
+        this.battleHistory.push({
+            round: this.round,
+            timestamp: Date.now(),
+            playerName: player.name,
+            rivalName: this.CurrentRival?.name || null,
+            kind: this.rivalKind(),
+            won: this.myPlayerTotal > this.myRivalTotal,
+        });
+    }
+
+    // Contra quién es el combate. La tablet marca al rival con el prefijo del id;
+    // el máster pone directamente al jugador, o al líder con su medalla.
+    rivalKind() {
+        const rival = this.CurrentRival;
+        const id = String(rival?.id || '');
+        if (id.startsWith('SimPlayer-') || this.players.some(p => p.id === id)) return 'player';
+        if (id.startsWith('SimLeader-') || rival?.badgeNum) return 'leader';
+        if (id === 'Rival' || id.startsWith('SimRival-')) return 'wild';
+        return 'event';
+    }
+
     setBattleBonusFinal(player, bonus) {
         if (player === 'MyPlayer') this.myBonusFinal = bonus;
         else if (player === 'Rival') this.rivalBonusFinal = bonus;
@@ -310,11 +364,20 @@ class Game {
     setBattlePhase(phase) {
         console.log('setting battle phase ' + phase);
         this.battlePhase = phase;
-        if (phase === 'AttackSelection') {
+        // Elegidos los Pokémon ya hay combate: quien pelea antes de tirar el
+        // dado de avance se queda donde está. Volver atrás desde la pantalla de
+        // selección no cuenta.
+        if (this.battlePublic && phase !== 'PokemonSelection' && this.players[this.currentTurn]) {
+            this.players[this.currentTurn].foughtThisTurn = true;
+        }
+        // Cualquier fase que no sea la de tirar empieza sin dados en la mesa
+        if (phase !== 'RollDice') {
+            this.countBattleDice();
             this.myPlayerDice = 0;
             this.myRivalDice = 0;
-            this.myPlayerDiceRows = [];
             this.myRivalDiceRows = [];
+        }
+        if (phase === 'AttackSelection') {
             this.myPlayerTotal = 0;
             this.myRivalTotal = 0;
             this.myPlayerExtra = 0;
@@ -327,6 +390,7 @@ class Game {
         if (!isCurrentTurn) return;
         const player = this.players.find(p => p.id === playerId);
         if (!player?.simRival) return;
+        this.countBattleDice();
         this.CurrentRival = player.simRival;
         this.battlePublic = true;
         this.battlePhase = 'PokemonSelection';
@@ -385,7 +449,17 @@ class Game {
         return (this.paused && this.pausedAt) ? this.pausedAt : Date.now();
     }
 
+    // Si la petición salió de una pantalla que veía otro turno. Pasa sin
+    // internet: los toques repetidos llegan todos juntos al volver la conexión, y
+    // solo el primero es un cambio de turno de verdad.
+    isStaleTurn(turnId) {
+        return turnId !== undefined && turnId !== this.turnId;
+    }
+
     nextTurn() {
+        this.turnId += 1;
+        // Antes de cambiar de jugador: los dados son de quien sale
+        this.countBattleDice();
 
         const now = this.turnClock();
 
@@ -406,6 +480,9 @@ class Game {
             // Los eventos son una vez por turno: al entrar el jugador vuelven
             // a estar todos disponibles.
             this.players[this.currentTurn].resetTurnEvents();
+            // Solo aquí y no en previousTurn: volver atrás para corregir algo no
+            // debe regalar otra tirada a quien ya avanzó.
+            this.players[this.currentTurn].resetTurnMove();
         }
 
         if (this.currentTurn === 0) {
@@ -454,6 +531,8 @@ class Game {
     }
 
     previousTurn() {
+        this.turnId += 1;
+        this.countBattleDice();
         const now = this.turnClock();
 
         if (this.currentTurn === 0) {
@@ -537,61 +616,12 @@ class Game {
    
 
     calculatePoints() {
-        this.players.forEach(player => {
-            player.points = player.coins;
-    
-            if (player.badge1 === true) {
-                player.points += 10;
-            }
-            if (player.badge2 === true) {
-                player.points += 20;
-            }
-            if (player.badge3 === true) {
-                player.points += 30;
-            }
-            if (player.badge4 === true) {
-                player.points += 40;
-            }
-            if (player.badge5 === true) {
-                player.points += 50;
-            }
-            if (player.badge6 === true) {
-                player.points += 60;
-            }
-            if (player.badge7 === true) {
-                player.points += 70;
-            }
-            if (player.badge8 === true) {
-                player.points += 80;
-            }
-            if (player.badge9 === true) {
-                player.points += 100;
-            }
-            if (player.badge10 === true) {
-                player.points += 1000;
-            }
-    
-            player.pokemons.forEach(pokemon => {
-                player.points += pokemon.totalLevel * 2;
-            });
-        });
+        this.players.forEach(player => { player.points = playerPoints(player); });
     }
 
     updatePlayerPositions() {
-        // Crear una copia del arreglo de jugadores y ordenarla por puntos
-        const sortedPlayers = [...this.players].sort((a, b) => b.points - a.points);
-
-        // Iterar sobre los jugadores ordenados y actualizar su posición
-        sortedPlayers.forEach((player, index) => {
-            // El índice comienza en 0, por lo que sumamos 1 para empezar las posiciones en 1
-            const position = index + 1;
-
-            // Encuentra al jugador en el arreglo original y actualiza su posición
-            const originalPlayer = this.players.find(p => p.id === player.id);
-            if (originalPlayer) {
-                originalPlayer.position = position;
-            }
-        });
+        const places = playerPlaces(this.players, this.ended ? this.winner : null);
+        this.players.forEach(player => { player.position = places.get(player.id); });
     }
 
     wildBattleOn(Rival) {

@@ -1081,8 +1081,27 @@ $pv-type-colors: (
     color: rgba(255, 255, 255, 0.6);
 }
 
+.pv-save {
+    flex-shrink: 0;
+    width: clamp(1.7rem, 3.8vh, 2.5rem);
+    height: clamp(1.7rem, 3.8vh, 2.5rem);
+    padding: 0;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: clamp(0.7rem, 1.7vh, 1.05rem);
+    font-weight: bold;
+    cursor: pointer;
+
+    &:hover { background: rgba(255, 255, 255, 0.24); }
+    &--ok    { border-color: #4ade80; background: rgba(46, 158, 79, 0.75); }
+    &--error { border-color: #f87171; background: rgba(212, 72, 59, 0.85); }
+}
+
 // Gana a .PauseGameButton, que ya venía en claro sobre fondo oscuro
 .pv-pause {
+    flex-shrink: 0;
     width: clamp(1.7rem, 3.8vh, 2.5rem);
     height: clamp(1.7rem, 3.8vh, 2.5rem);
     padding: 0;
@@ -1093,4 +1112,12 @@ $pv-type-colors: (
     font-size: clamp(0.7rem, 1.7vh, 1.05rem);
 
     &:hover { background: var(--hud-gold); transform: scale(1.08); }
+}
+
+// En pantallas estrechas no caben guardar y pausa a la vez que los segundos, que
+// de todas formas salen en el título del reloj.
+@media (max-width: 1100px) {
+    .pv-bar-status { gap: 0.4rem; padding-inline: 0.5rem; }
+    .pv-clock { padding: 0 0.4rem; }
+    .pv-clock-sec { display: none; }
 }

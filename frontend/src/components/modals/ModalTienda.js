@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { STORE_ITEMS as ITEMS, discountedPrice } from './storeItems';
+import { displayName } from '../../moteName';
 
 // Tienda del máster: mismo catálogo y misma piel que la del jugador
 // (ModalTiendaSim), pero aquí la compra se cierra en el acto — no hay
@@ -70,7 +71,7 @@ const ModalTienda = ({ show, onClose, currentPlayer, onMasterPurchase, discount 
                         {pct > 0 && <span className='store-option-cost store-option-cost--old'>{selected.price}</span>}
                         <span className={`store-option-cost ${pct > 0 ? 'store-option-cost--off' : ''}`}>{price}</span>
                         <span className="store-detail-coins">
-                            {currentPlayer.name} tiene {currentPlayer.coins}
+                            {displayName(currentPlayer)} tiene {currentPlayer.coins}
                         </span>
                     </div>
 

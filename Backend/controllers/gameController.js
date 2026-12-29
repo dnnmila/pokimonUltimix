@@ -10,7 +10,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 
-import { getGame, initializeGame,updateGameAndNotify,getRivalrById,getPlayerById, saveGame, loadGame, getSaveInfo, setGameRivals } from "../gameInstance.js";
+import { getGame, initializeGame,updateGameAndNotify,getRivalrById,getPlayerById, saveGame, loadGame, getSaveInfo, getSavedGames, setGameRivals } from "../gameInstance.js";
+import { isPersistent, removeSave } from "../saveStore.js";
 import { getIo } from "../socketIo.js";
 import { MAX_EXTRA_LEVEL } from "./playerController.js";
 
@@ -84,9 +85,21 @@ export const addPlayer = async (req, res) => {
 
 export const nextTurn = async (req, res) => {
     try {
-        const { playerButton } = req.body || {};
+        const { playerButton, turnId } = req.body || {};
         const game = getGame();
 
+        // Los equipos que vienen de una partida en marcha pueden no tener el
+        // color puesto todavía. Es una comprobación en memoria y solo abre la
+        // DB la primera vez que encuentra algo (ver backfillTokenColors), así
+        // que aquí sale gratis y ahorra tener que recargar la partida.
+        //
+        // Va antes que nada: es la única espera, y entre comprobar el turno y
+        // cambiarlo no se puede colar otra petición.
+        await backfillTokenColors(game);
+
+        if (game.isStaleTurn(turnId)) {
+            return res.status(200).json({ message: 'Ese turno ya pasó' });
+        }
         if (playerButton && playerButton !== 'master') {
             const playerIndex = parseInt(playerButton.replace('player', ''), 10) - 1;
             if (playerIndex !== game.currentTurn) {
@@ -117,12 +130,6 @@ export const nextTurn = async (req, res) => {
             }
         }
 
-        // Los equipos que vienen de una partida en marcha pueden no tener el
-        // color puesto todavía. Es una comprobación en memoria y solo abre la
-        // DB la primera vez que encuentra algo (ver backfillTokenColors), así
-        // que aquí sale gratis y ahorra tener que recargar la partida.
-        await backfillTokenColors(game);
-
         // Reto de medalla que se queda abierto al acabar el turno: es una
         // derrota. Este es el caso que se perdía siempre —al ver en el dado
         // físico que ya no había remontada nadie volvía a tocar la tablet, así
@@ -138,9 +145,9 @@ export const nextTurn = async (req, res) => {
         game.nextTurn();
         game.calculatePoints();
         game.updatePlayerPositions();
-        if (game.currentTurn === 0) {
-            saveGame();
-        }
+        // Cada turno y no cada ronda: si el servidor se reinicia, se pierde como
+        // mucho el turno que se estaba jugando.
+        saveGame();
         updateGameAndNotify();
 
         res.status(200).json({ message: 'Turno avanzado' });
@@ -153,6 +160,9 @@ export const nextTurn = async (req, res) => {
 export const prevTurn = async (req, res) => {
     try {
         const game = getGame();
+        if (game.isStaleTurn(req.body?.turnId)) {
+            return res.status(200).json({ message: 'Ese turno ya pasó' });
+        }
         game.previousTurn();
         game.calculatePoints(); 
         game.updatePlayerPositions(); 
@@ -469,9 +479,42 @@ export const saveInfoController = async (req, res) => {
     }
 };
 
+// Todas las partidas, resumidas. Los filtros por mes o año los hace el navegador:
+// el servidor vive en otra zona horaria y movería de mes las de última hora.
+export const savedGames = async (req, res) => {
+    try {
+        res.status(200).json({ persistent: isPersistent(), currentId: getGame().id, games: getSavedGames() });
+    } catch (error) {
+        console.error('Error al leer las partidas guardadas:', error);
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Botón de guardar del máster
+export const saveGameController = async (req, res) => {
+    if (!getGame().players.length) return res.status(400).json({ message: 'No hay ninguna partida abierta' });
+    if (!saveGame()) return res.status(500).json({ message: 'No se pudo guardar la partida' });
+    res.status(200).json({ message: 'Partida guardada', savedAt: getGame().savedAt });
+};
+
+export const deleteGame = async (req, res) => {
+    try {
+        const { id } = req.body;
+        // La abierta se volvería a guardar sola al pasar el turno
+        if (id === getGame().id) {
+            return res.status(409).json({ message: 'Esa partida está abierta. Empieza o carga otra y ya la podrás borrar.' });
+        }
+        if (!removeSave(id)) return res.status(404).json({ message: 'Partida no encontrada' });
+        res.status(200).json({ message: 'Partida borrada' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Sin `id` se abre la última que se quedó a medias
 export const loadGameController = async (req, res) => {
     try {
-        const game = loadGame();
+        const game = loadGame(req.body?.id);
         const db = await openDb();
         await loadRivalsForGeneration(game.generation || 1, db);
         // Las partidas guardadas antes de que el Pokémon llevara su color lo
@@ -481,7 +524,7 @@ export const loadGameController = async (req, res) => {
         res.status(200).json({ message: 'Partida cargada correctamente', round: game.round });
     } catch (error) {
         console.error('Error al cargar la partida:', error);
-        res.status(500).json({ message: 'No se encontró ningún auto-guardado' });
+        res.status(500).json({ message: 'No se pudo abrir la partida guardada' });
     }
 };
 
@@ -542,6 +585,7 @@ export const simPlayerBattle = async (req, res) => {
         if (!rivalPlayer) return res.status(404).json({ message: 'Jugador rival no encontrado' });
 
         const simRival = new Rival('SimPlayer-' + rivalPlayerId, rivalPlayer.name);
+        simRival.mote = rivalPlayer.mote;
         simRival.pokemons = [...rivalPlayer.pokemons];
         simRival.megas = [...(rivalPlayer.megas || [])];
         simRival.gmaxes = [...(rivalPlayer.gmaxes || [])];
@@ -952,9 +996,14 @@ export const setGeneration = async (req, res) => {
 export const endGame = async (req, res) => {
     try {
         const game = getGame();
+        // El último combate no llega a pasar turno: se cuentan aquí sus dados
+        game.countBattleDice();
         game.paused = true;
         game.pausedAt = null;
         game.players.forEach(p => { p.turnStartTime = null; });
+        game.calculatePoints();
+        game.updatePlayerPositions();
+        saveGame();
         await updateGameAndNotify(game);
         res.status(200).json({ ended: true });
     } catch (error) {
@@ -1074,7 +1123,7 @@ export const getPokemonList = async (req, res) => {
 
         // NAME puede traer markup <i></i> en las formas alternas — se limpia para poder buscarlo
         const rows = await db.all(
-            `SELECT POKEDEX, NAME, TYPE1, TYPE2, LEVEL, TOKEN_COLOR
+            `SELECT POKEDEX, NAME, TYPE1, TYPE2, LEVEL, TOKEN_COLOR, CATCH_VALUE, ABILITIES
              FROM pokemons
              WHERE FORM = 'Normal' AND POKEDEX IS NOT NULL AND POKEDEX <> ''
              GROUP BY POKEDEX
@@ -1090,6 +1139,9 @@ export const getPokemonList = async (req, res) => {
             type2: r.TYPE2,
             level: r.LEVEL,
             tokenColor: r.TOKEN_COLOR || null,
+            // Los llena tools/import-catch-abilities.py. null = sin valor conocido
+            catchValue: r.CATCH_VALUE,
+            abilities: r.ABILITIES ? r.ABILITIES.split(',') : [],
         }));
 
         res.status(200).json(list);

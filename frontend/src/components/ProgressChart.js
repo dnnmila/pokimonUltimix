@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { io } from 'socket.io-client';
 import SERVER_IP from '../config';
 import { getTrainerAvatar } from '../data/trainers';
+import DiceTable, { PLAYER_COLORS } from './DiceTable';
 import '../styles/_progressChart.scss';
+import { displayName, playerNick } from '../moteName';
 
 // Línea de tiempo de la partida: un carril por jugador, el eje son las rondas y
 // encima se marca lo que le pasó a cada uno. Sustituye a la gráfica de líneas de
@@ -15,8 +17,6 @@ import '../styles/_progressChart.scss';
 //     cruzan por `playerName`.
 //   · El 'lost' de `badgeHistory` es el máster QUITANDO una medalla, no un
 //     combate perdido. Las derrotas de verdad viven en `gymHistory`.
-
-const PLAYER_COLORS = ['#60a5fa', '#4ade80', '#f472b6', '#facc15', '#f87171', '#c084fc', '#fb923c', '#34d399'];
 
 const ROW_H  = 88;   // alto de cada carril — lo comparte el SCSS vía --pt-row-h
 const AXIS_H = 32;   // cabecera de rondas, dentro del propio SVG
@@ -121,8 +121,8 @@ const buildEvents = (game) => {
         const p = byName.get(e.playerName);
         if (!p) return;
         const vs = e.rivalPokemonName
-            ? `contra ${e.rivalPokemonName}${e.rivalName ? ` · ${e.rivalName}` : ''}`
-            : (e.rivalName ? `contra ${e.rivalName}` : '');
+            ? `contra ${e.rivalPokemonName}${e.rivalName ? ` · ${playerNick(players, e.rivalName)}` : ''}`
+            : (e.rivalName ? `contra ${playerNick(players, e.rivalName)}` : '');
         push(p.id, {
             kind: 'faint', round: e.round, timestamp: e.timestamp,
             title: `${e.pokemonName} debilitado`, detail: vs,
@@ -300,6 +300,7 @@ const ProgressChart = () => {
 
     const eventsByPlayer = useMemo(() => buildEvents(game), [game]);
 
+
     const roundW = Math.max(MIN_ROUND_W, Math.min(MAX_ROUND_W, viewW / rounds));
     const laneW  = roundW * rounds;
     const svgH   = AXIS_H + players.length * ROW_H;
@@ -361,7 +362,7 @@ const ProgressChart = () => {
                                             style={{ backgroundImage: `url(${getTrainerAvatar(player.name)})` }}
                                         />
                                         <div className="pt-name-text">
-                                            <div className="pt-name-label">{player.name}</div>
+                                            <div className="pt-name-label">{displayName(player)}</div>
                                             <div className="pt-name-stats">
                                                 <span className="pt-stat pt-stat--badge" title="Medallas">{count('badge')}</span>
                                                 <span className="pt-stat pt-stat--lost"  title="Derrotas de gimnasio">{count('gymLost')}</span>
@@ -452,7 +453,7 @@ const ProgressChart = () => {
                                                                 transform={`translate(${baseX + slots[i].dx}, ${mid + slots[i].dy})`}
                                                                 className="pt-marker"
                                                                 onMouseEnter={(e) => showTip(e, {
-                                                                    playerName: player.name, round, events: [ev], color,
+                                                                    playerName: displayName(player), round, events: [ev], color,
                                                                 })}
                                                             >
                                                                 <circle r={15} fill="transparent" />
@@ -464,7 +465,7 @@ const ProgressChart = () => {
                                                                 transform={`translate(${baseX + slots[slots.length - 1].dx}, ${mid + slots[slots.length - 1].dy})`}
                                                                 className="pt-marker"
                                                                 onMouseEnter={(e) => showTip(e, {
-                                                                    playerName: player.name, round,
+                                                                    playerName: displayName(player), round,
                                                                     events: list.slice(MAX_MARKERS - 1), color,
                                                                 })}
                                                             >
@@ -505,6 +506,8 @@ const ProgressChart = () => {
                             )}
                         </div>
                     </div>
+
+                    <DiceTable players={players} />
                 </>
             )}
         </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import SERVER_IP from '../../config';
+import { displayName } from '../../moteName';
 
 
 const getToken = (pokedex) => {
@@ -73,7 +74,7 @@ const ModalPokedex = ({ show, onClose, player }) => {
     return (
         <div className="modal-backdrop">
             <div className="modal-pokedex">
-                <div className="Title-modal">Pokédex — {player.name}</div>
+                <div className="Title-modal">Pokédex — {displayName(player)}</div>
 
                 <div className="pokedex-list">
                     {player.pokemons.map((pokemon) => {

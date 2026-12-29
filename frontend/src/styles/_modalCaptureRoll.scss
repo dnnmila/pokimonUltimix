@@ -1,0 +1,85 @@
+// Por encima de cualquier otro modal: se abre desde la horda, la incursión, el
+// concurso y la ficha del salvaje.
+.sim-player .modal-backdrop.capture-roll-backdrop { z-index: 1200; }
+
+.capture-roll {
+    max-width: 94vw;
+    max-height: 96vh;
+    overflow-y: auto;
+    align-items: center;
+}
+
+.capture-roll-img { width: 110px; height: 110px; object-fit: contain; }
+
+.capture-roll-need {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0 6px;
+    font-size: 1.2rem;
+
+    b { font-size: 2rem; line-height: 1.1; }
+    span, em { flex-basis: 100%; font-size: 0.9rem; opacity: 0.8; }
+}
+
+.capture-roll-balls {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+
+    button {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 52px;
+        padding: 4px 12px 4px 6px;
+        border: 3px solid transparent;
+        border-radius: 12px;
+        background: rgba(128, 128, 128, 0.18);
+        color: inherit;
+        font-size: 1.1rem;
+        font-weight: bold;
+        cursor: pointer;
+
+        img { width: 38px; height: 38px; object-fit: contain; }
+        &.on { border-color: #e2701c; background: rgba(226, 112, 28, 0.25); }
+        &:disabled { cursor: default; }
+        &:disabled:not(.on) { opacity: 0.35; }
+    }
+}
+
+.capture-roll-faces {
+    display: flex;
+    justify-content: center;
+    align-self: stretch;
+    gap: 6px;
+
+    // Encogen en vez de saltar de línea: las seis caben en una fila en el celular
+    button {
+        flex: 0 1 52px;
+        min-width: 0;
+        aspect-ratio: 1;
+        padding: 3px;
+        border: 3px solid transparent;
+        border-radius: 10px;
+        background: rgba(128, 128, 128, 0.18);
+        cursor: pointer;
+
+        img { width: 100%; height: 100%; object-fit: contain; }
+        &.on { border-color: #e2701c; background: rgba(226, 112, 28, 0.25); }
+        &:disabled { cursor: default; }
+        &:disabled:not(.on) { opacity: 0.35; }
+    }
+}
+
+.capture-roll-msg {
+    font-weight: bold;
+
+    // El resultado se ve poco rato: va más grande que la pregunta
+    &.yes, &.no { font-size: 1.3rem; }
+    &.yes { color: #2e9e4f; }
+    &.no  { color: #d4483b; }
+}
+
+.capture-roll .levelup-prompt-buttons { flex-wrap: wrap; }

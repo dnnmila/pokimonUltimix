@@ -10,3 +10,4 @@ Backend/saves/**/*.bak
 # pisarse con la local en cada merge. Los tableros (boardNodes) y los
 # gimnasios (mapCoords) sí se versionan, que son configuración.
 Backend/saves/autosave.json
+Backend/saves/games/

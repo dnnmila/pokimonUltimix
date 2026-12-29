@@ -5,6 +5,7 @@ import { getTrainerAvatar } from "../data/trainers";
 // puntos de aquí y las tarjetas de allí tienen que pintar el mismo color, que
 // además es el del token del que sale el rival del reto.
 import { FRONTIERS } from "../data/frontiers";
+import { displayName } from '../moteName';
 
 const TEAM_SLOTS = 6;
 
@@ -41,7 +42,7 @@ const PlayerListed = ({player, generation, turnElapsed = 0}) => {
                 <div className="apl-trainer-top">
                     <div className="apl-rank">{player.position}</div>
                     <div className="apl-avatar" style={{ backgroundImage: `url(${getTrainerAvatar(player.name)})` }} />
-                    <div className="apl-name">{player.name}</div>
+                    <div className={`apl-name ${displayName(player).length > 9 ? 'apl-name--long' : ''}`}>{displayName(player)}</div>
                 </div>
 
                 <div className="apl-identity">

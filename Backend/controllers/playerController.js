@@ -1,8 +1,8 @@
 import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
-import Pokemons from '../models/Pokemons.js';
+import Pokemons, { MOTE_MAX_LENGTH } from '../models/Pokemons.js';
 import Attacks from '../models/Attacks.js';
-import { getGame ,getPlayerById,updateGameAndNotify,getPokemonById } from '../gameInstance.js';
+import { getGame ,getPlayerById,updateGameAndNotify,getPokemonById,saveGame } from '../gameInstance.js';
 import { isLegendaryBase, isLegendaryFormOf, legendaryFormsOf } from '../data/legendaryEvos.js';
 
 // Niveles extra que puede acumular un Pokémon por encima del nivel de su ficha.
@@ -531,11 +531,20 @@ export const badgeWon  = async (req, res) => {
         gameForHistory.badgeHistory.push({ round: gameForHistory.round, timestamp: Date.now(), playerId: player.id, playerName: player.name, badge: numBadge, action: 'won' });
         if (numBadge === 10) {
             const game = getGame();
+            // Aquí se acaba, sin pasar turno: se apuntan los dados del último
+            // combate y el tiempo del turno en curso.
+            game.countBattleDice();
+            const now = game.turnClock();
+            game.players.forEach(p => { p.endTurn(now); p.turnTime(p.timeSpent); });
             game.paused = true;
             game.pausedAt = null;
             game.ended = true;
+            game.endedAt = Date.now();
             game.winner = player.id;
-            game.players.forEach(p => { p.turnStartTime = null; });
+            // Tampoco se pasa turno para esto: puntos y lugares finales
+            game.calculatePoints();
+            game.updatePlayerPositions();
+            saveGame();
         }
         updateGameAndNotify();
         // Aquí, lógica para actualizar el jugador en la base de datos con el nuevo Pokémon
@@ -562,8 +571,11 @@ export const badgeLost = async (req, res) => {
         if (numBadge === 10) {
             const game = getGame();
             game.ended = false;
+            game.endedAt = null;
             game.winner = null;
             game.paused = false;
+            game.updatePlayerPositions();
+            saveGame();
         }
         updateGameAndNotify();
         // Aquí, lógica para actualizar el jugador en la base de datos con el nuevo Pokémon
@@ -587,6 +599,8 @@ export const gymChallengeStart = async (req, res) => {
         }
         const game = getGame();
         player.startGymChallenge(badge, gymName, game.round);
+        // Retar a un líder gasta el avance del turno
+        player.foughtThisTurn = true;
         updateGameAndNotify();
         res.status(200).json({ message: 'Gym challenge started', gymChallenge: player.gymChallenge });
     } catch (error) {
@@ -1146,6 +1160,21 @@ export const setMote = async (req, res) => {
     }
 };
 
+// Apodo del propio jugador, solo para esta partida. Vacío = se lo quita.
+export const setPlayerMote = async (req, res) => {
+    try {
+        const { playerId, mote } = req.body;
+        const player = getPlayerById(playerId);
+        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
+
+        player.mote = String(mote || '').trim().slice(0, MOTE_MAX_LENGTH);
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Apodo actualizado', mote: player.mote });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 export const decreaseStatusCounter = async (req, res) => {
     try {
         const { playerId, pokemonId } = req.body;
@@ -1555,19 +1584,86 @@ export const updateMapPosition = async (req, res) => {
     }
 };
 
-// Habilidad Surf: abre las casillas de tipo `surf` del tablero del mapa.
-// `value` opcional; sin él alterna. Se llama desde el mapa mientras no exista
-// un objeto o evento que la conceda.
-export const toggleSurf = async (req, res) => {
+// Tirada de avance: suma la cara al conteo del jugador y mueve su ficha. Las dos
+// cosas van juntas para que no quede una tirada contada sin moverse, ni al revés.
+// `nodeId` null = no había a dónde ir: la tirada cuenta y la ficha se queda.
+export const rollMove = async (req, res) => {
     try {
-        const { playerId, value } = req.body;
+        const { playerId, die, nodeId } = req.body;
         const player = getPlayerById(playerId);
         if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
 
-        player.surf = typeof value === 'boolean' ? value : !player.surf;
+        const game = getGame();
+        if (game.players[game.currentTurn]?.id !== playerId) {
+            return res.status(409).json({ message: 'No es tu turno' });
+        }
+        if (!player.canRollMove()) {
+            return res.status(409).json({ message: 'Ya no puedes avanzar en este turno' });
+        }
+        if (!Number.isInteger(die) || die < 1 || die > 6) {
+            return res.status(400).json({ message: 'El dado tiene que ser de 1 a 6' });
+        }
+
+        player.countDie('move', die);
+        player.hasMoved = true;
+        if (nodeId) player.mapNodeId = nodeId;
         updateGameAndNotify();
 
-        res.status(200).json({ message: 'Surf actualizado', surf: player.surf });
+        res.status(200).json({ message: 'Avance registrado', mapNodeId: player.mapNodeId });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Volar a una ciudad: gasta el avance del turno, pero no hay dado que contar. Si
+// puede volar (medalla y Pokémon con Fly) y qué es una ciudad lo decide el mapa.
+export const flyMove = async (req, res) => {
+    try {
+        const { playerId, nodeId } = req.body;
+        const player = getPlayerById(playerId);
+        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
+
+        const game = getGame();
+        if (game.players[game.currentTurn]?.id !== playerId) {
+            return res.status(409).json({ message: 'No es tu turno' });
+        }
+        if (!player.canRollMove()) {
+            return res.status(409).json({ message: 'Ya no puedes avanzar en este turno' });
+        }
+        if (!nodeId) return res.status(400).json({ message: 'Falta la ciudad' });
+
+        player.hasMoved = true;
+        player.mapNodeId = nodeId;
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Vuelo registrado', mapNodeId: player.mapNodeId });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Tirada de captura: solo suma la cara, haya atrapado o no. Quien decide si lo
+// atrapó es la tablet, que luego llama a /add-pokemon como siempre.
+// Hay un solo tiro por Pokémon y turno.
+export const captureRoll = async (req, res) => {
+    try {
+        const { playerId, die, pokedex } = req.body;
+        const player = getPlayerById(playerId);
+        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
+        if (!Number.isInteger(die) || die < 1 || die > 6) {
+            return res.status(400).json({ message: 'El dado tiene que ser de 1 a 6' });
+        }
+
+        if (player.captureTried.includes(pokedex)) {
+            return res.status(409).json({ message: 'Ya intentaste capturarlo en este turno' });
+        }
+
+        player.countDie('capture', die);
+        player.captureTried.push(pokedex);
+        // Quedarse a capturar gasta el avance del turno
+        const game = getGame();
+        if (game.players[game.currentTurn]?.id === playerId) player.foughtThisTurn = true;
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Tirada de captura registrada' });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

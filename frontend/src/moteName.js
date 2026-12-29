@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  Mote: el nombre que le pone el jugador a su Pokémon.
+//  Mote: el nombre que le pone el jugador a su Pokémon, o a sí mismo.
 //
 //  Es SOLO presentación. `pokemon.name` no se toca nunca porque de él dependen
 //  cosas que sí son lógica: el movimiento especial de los cristales Z (se busca
@@ -7,6 +7,10 @@
 //  pantalla de selección, y el historial de estados que alimenta ProgressChart.
 //  Por eso todo pasa por aquí: `displayName` para pintar, `pkm.name` para todo
 //  lo demás.
+//
+//  El del jugador dura lo que la partida y sigue la misma regla: `player.name` es
+//  el de la lista de entrenadores y manda en la foto, los historiales y las
+//  estadísticas. Un rival que es otro jugador trae también su mote.
 //
 //  En el historial se deja el nombre real a propósito: si alguien renombra a
 //  medio juego, las entradas viejas quedarían hablando de un Pokémon que ya no
@@ -26,3 +30,7 @@ export const displayName = (pkm) => hasMote(pkm) ? moteOf(pkm) : (pkm?.name || '
 // El nombre real nunca se pierde de vista: vive en el tooltip.
 export const nameTitle = (pkm) =>
     hasMote(pkm) ? `${moteOf(pkm)} — ${pkm.name}` : (pkm?.name || '');
+
+// Los historiales guardan el nombre real del jugador: esto es lo que se enseña.
+export const playerNick = (players, name) =>
+    displayName((players || []).find(p => p.name === name)) || name;

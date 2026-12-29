@@ -7,7 +7,9 @@ import iconPlayers  from '../images/pokeRecords.png';
 import iconControl  from '../images/newHome.png';
 import iconBattle   from '../images/pokeStadium.png';
 import iconPokedex  from '../images/pokedex.png';
+import iconStats    from '../images/badges/elite.png';
 import iconProgress from '../images/badges/campion.png';
+import { displayName } from '../moteName';
 
 const HomeMenu = () => {
     const navigate = useNavigate();
@@ -46,6 +48,10 @@ const HomeMenu = () => {
                     <div className="home-menu-card-icon" style={{ backgroundImage: `url(${iconProgress})` }} />
                     <span>Progreso</span>
                 </div>
+                <div className="home-menu-card" onClick={() => navigate('/stats')}>
+                    <div className="home-menu-card-icon" style={{ backgroundImage: `url(${iconStats})` }} />
+                    <span>Estadísticas</span>
+                </div>
             </div>
 
             {playersOrdered.length > 0 && (
@@ -59,7 +65,7 @@ const HomeMenu = () => {
                                 onClick={() => navigate(`/pokedex/${p.id}`)}
                             >
                                 <div className="home-menu-card-icon" style={{ backgroundImage: `url(${iconPokedex})` }} />
-                                <span>{p.name}</span>
+                                <span>{displayName(p)}</span>
                             </div>
                         ))}
                     </div>

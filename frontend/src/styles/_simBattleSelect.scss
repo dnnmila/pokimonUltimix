@@ -266,9 +266,7 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;   // un apodo largo pasa a dos líneas, no se corta
     max-width: 100%;
 }
 

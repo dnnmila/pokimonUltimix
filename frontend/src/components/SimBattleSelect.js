@@ -446,8 +446,8 @@ const SimBattleSelect = ({
                     ) : (
                         <div className="sbs-cardview-empty">
                             {readOnly
-                                ? <>{rival.name} todavía<br />no ha elegido</>
-                                : <>Toca un Pokémon de {rival.name}<br />para ver su carta</>}
+                                ? <>{displayName(rival)} todavía<br />no ha elegido</>
+                                : <>Toca un Pokémon de {displayName(rival)}<br />para ver su carta</>}
                         </div>
                     )}
                 </div>
@@ -464,7 +464,7 @@ const SimBattleSelect = ({
                             {/* En un salvaje "Wild Pokemon" no dice nada que no
                                 diga ya el rótulo de abajo: mejor su nombre */}
                             <span className="sbs-plate-name">
-                                {isWild ? (displayName(rivalTeam[0]) || rival.name) : rival.name}
+                                {isWild ? (displayName(rivalTeam[0]) || rival.name) : displayName(rival)}
                             </span>
                             <span className="sbs-plate-role">{rivalRole}</span>
                         </div>
@@ -497,7 +497,7 @@ const SimBattleSelect = ({
                     <div className="sbs-figure-art"
                          style={{ backgroundImage: `url(${getTrainerImage(player.name)})` }} />
                     <div className="sbs-plate sbs-plate--me">
-                        <span className="sbs-plate-name">{player.name}</span>
+                        <span className="sbs-plate-name">{displayName(player)}</span>
                         <span className="sbs-plate-role">
                             {showForms ? 'Megas y G-Max' : 'Tu equipo'}
                         </span>
@@ -607,8 +607,8 @@ const SimBattleSelect = ({
                     <div className="sbs-pick-meta">
                         <span className="sbs-pick-label">
                             {isWild ? 'Salvaje'
-                                : fixedTheirs ? `${rival.name} envía`
-                                : `${rival.name} elige`}
+                                : fixedTheirs ? `${displayName(rival)} envía`
+                                : `${displayName(rival)} elige`}
                         </span>
                         {theirs
                             ? <PokemonName pkm={theirs} className="sbs-pick-name" />

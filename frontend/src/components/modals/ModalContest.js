@@ -404,7 +404,7 @@ const ModalContest = ({
                                         <div className="contest-result-actions">
                                             <button className="raid-setup-btn raid-setup-btn--main"
                                                     onClick={() => { onCatch(rival.pokedex); handleClose(); }}>
-                                                Capturé a {rival.name}
+                                                Tirar captura de {rival.name}
                                             </button>
                                             <button className="raid-setup-btn raid-setup-btn--ghost"
                                                     onClick={handleClose}>

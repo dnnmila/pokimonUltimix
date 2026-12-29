@@ -5,22 +5,21 @@ import Pokemons from "./models/Pokemons.js";
 import Attacks from "./models/Attacks.js";
 
 import { getIo } from "./socketIo.js"
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const SAVE_PATH = path.join(__dirname, 'saves', 'autosave.json');
+import { hasSave, newGameId, readAllSaves, readSave, writeSave } from './saveStore.js';
+import { summarizeGame } from './gameSummary.js';
 
 
 
-let game = new Game("xxx1");
+let game = new Game(newGameId());
 
-
+// Al cambiar de partida, la que se deja se guarda con lo último que pasó. Solo si
+// ya tenía fichero: una que nadie llegó a jugar no merece salir en la lista.
+const saveOutgoing = () => { if (hasSave(game.id)) saveGame(); };
 
 export const initializeGame = () =>{
-    game = new Game("xxx1");
+    saveOutgoing();
+    game = new Game(newGameId());
+    game.createdAt = Date.now();
     game.rivals = [new Rival("Rival", "Wild Pokemon")];
     return game;
 };
@@ -85,60 +84,54 @@ function reconstructPokemon(pkm) {
     return p;
 }
 
+// Devuelve si se pudo: el botón de guardar tiene que saberlo.
 export const saveGame = () => {
+    if (!game.players.length) return false;
     try {
-        const dir = path.join(__dirname, 'saves');
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir);
-        fs.writeFileSync(SAVE_PATH, JSON.stringify(game), 'utf8');
-        console.log('Partida auto-guardada en ronda ' + game.round);
+        game.savedAt = Date.now();
+        writeSave(game);
+        console.log('Partida guardada en ronda ' + game.round);
+        return true;
     } catch (error) {
         console.error('Error al guardar la partida:', error);
+        return false;
     }
 };
 
-// Lee el auto-guardado sin cargarlo en memoria: sirve para pintar la tarjeta
-// de "Cargar partida" con datos reales antes de decidir entrar.
-export const getSaveInfo = () => {
-    if (!fs.existsSync(SAVE_PATH)) return { exists: false };
+export const getSavedGames = () => readAllSaves().map(summarizeGame);
 
-    const stats = fs.statSync(SAVE_PATH);
-    const saved = JSON.parse(fs.readFileSync(SAVE_PATH, 'utf8'));
-    const players = saved.players || [];
-
-    const countBadges = (p) => {
-        let total = 0;
-        for (let i = 1; i <= 10; i++) if (p[`badge${i}`]) total++;
-        return total;
-    };
-
-    return {
-        exists: true,
-        round: saved.round || 0,
-        generation: saved.generation || 1,
-        paused: !!saved.paused,
-        ended: !!saved.ended,
-        // El tiempo de partida es la suma de lo que ha consumido cada turno
-        timePlayed: players.reduce((acc, p) => acc + (p.timeSpent || 0), 0),
-        savedAt: stats.mtime,
-        players: players.map(p => ({
-            id: p.id,
-            name: p.name,
-            turn: p.turn,
-            badges: countBadges(p),
-            totalPokemons: (p.pokemons || []).length,
-        })),
-    };
+// La que se abre si no se dice cuál: la última que se quedó a medias
+const latestSave = () => {
+    const saves = readAllSaves();
+    return saves.find(g => !g.ended) || saves[0] || null;
 };
 
-export const loadGame = () => {
-    const saved = JSON.parse(fs.readFileSync(SAVE_PATH, 'utf8'));
+// Lee la última partida sin cargarla en memoria. La portada usa ya la lista
+// entera (/saved-games); esto se queda para quien siga pidiendo /save-info.
+export const getSaveInfo = () => {
+    const saved = latestSave();
+    return saved ? { exists: true, paused: !!saved.paused, ...summarizeGame(saved) } : { exists: false };
+};
+
+export const loadGame = (id) => {
+    const saved = id ? readSave(id) : latestSave();
+    if (!saved) throw new Error('No hay partidas guardadas');
+    // Volver a abrir la misma es deshacer hasta lo último guardado: ahí no se
+    // puede guardar antes, o no habría a dónde volver.
+    if (saved.id !== game.id) saveOutgoing();
 
     const newGame = new Game(saved.id);
     Object.assign(newGame, saved);
 
+    // El rato que la partida estuvo cerrada no es tiempo de turno de nadie: los
+    // relojes se adelantan justo eso.
+    const away = saved.savedAt ? Math.max(0, Date.now() - saved.savedAt) : 0;
+    if (newGame.pausedAt) newGame.pausedAt += away;
+
     newGame.players = saved.players.map(p => {
         const player = new Player(p.id, p.name, p.turn);
         Object.assign(player, p);
+        if (player.turnStartTime) player.turnStartTime += away;
         player.pokemons = (p.pokemons || []).map(reconstructPokemon);
         player.megas = (p.megas || []).map(reconstructPokemon);
         player.gmaxes = (p.gmaxes || []).map(reconstructPokemon);

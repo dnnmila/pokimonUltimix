@@ -11,6 +11,7 @@ import AllPlayers from './components/AllPlayers.js';
 import Score from './components/Score.js';
 import HomeMenu from './components/HomeMenu.js';
 import ProgressChart from './components/ProgressChart.js';
+import Stats from './components/Stats.js';
 import MapEditor from './components/MapEditor.js';
 import { io } from 'socket.io-client';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
@@ -57,21 +58,25 @@ function App() {
       
   };
 
-  const loadGame = async () => {
+  // Abre una partida guardada. Devuelve si se pudo.
+  const loadGame = async (id) => {
     try {
       const response = await fetch(`${SERVER_IP}/load-game`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
       });
       const data = await response.json();
       if (response.ok) {
           setIsGameStarted(true);
           console.log('Partida cargada:', data.message);
       } else {
-          alert('No hay auto-guardado disponible');
+          alert(data.message);
       }
+      return response.ok;
     } catch (error) {
         console.error('Error al cargar la partida:', error);
+        return false;
     }
   };
 
@@ -92,14 +97,17 @@ function App() {
       
   };
 
-  const nextTurn = async () => {
+  // `turnId` es el turno que se veía al tocar: el servidor descarta los toques
+  // repetidos que llegan tarde. `button` dice quién lo pide ('master', 'player2'…)
+  // y un jugador solo puede pasar su propio turno.
+  const requestNextTurn = async (button) => {
     try {
         const response = await fetch(`${SERVER_IP}/next-turn`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ playerButton: 'master' }),
+            body: JSON.stringify({ playerButton: button, turnId: game.turnId }),
         });
 
         if (!response.ok) {
@@ -111,6 +119,8 @@ function App() {
         console.error('Error al avanzar al siguiente jugador:', error);
     }
 };
+const nextTurn = () => requestNextTurn('master');
+const playerNextTurn = (playerId) => requestNextTurn(`player${game.players.findIndex(p => p.id === playerId) + 1}`);
 
 
 const startBattle = async () => {
@@ -139,6 +149,7 @@ const prevTurn = async () => {
             headers: {
                 'Content-Type': 'application/json',
             },
+            body: JSON.stringify({ turnId: game.turnId }),
         });
 
         if (!response.ok) {
@@ -156,6 +167,17 @@ const pauseGame = async () => {
         await fetch(`${SERVER_IP}/pause-game`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     } catch (error) {
         console.error('Error al pausar el juego:', error);
+    }
+};
+
+// Guarda la partida ahora mismo. Devuelve si se pudo.
+const saveGame = async () => {
+    try {
+        const response = await fetch(`${SERVER_IP}/save-game`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+        return response.ok;
+    } catch (error) {
+        console.error('Error al guardar la partida:', error);
+        return false;
     }
 };
 
@@ -744,17 +766,51 @@ const updateMapPosition = async (playerId, nodeId) => {
     }
 };
 
-// Habilidad Surf: abre las casillas de agua del tablero del mapa.
-const toggleSurf = async (playerId, value) => {
+// Tirada de avance: cuenta la cara y mueve la ficha. Devuelve si se registró.
+const rollMove = async (playerId, die, nodeId) => {
     try {
-        const response = await fetch(`${SERVER_IP}/toggle-surf`, {
+        const response = await fetch(`${SERVER_IP}/roll-move`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ playerId, value }),
+            body: JSON.stringify({ playerId, die, nodeId }),
         });
-        if (!response.ok) console.error('Error al cambiar Surf:', response.status);
+        if (!response.ok) console.error('Error al registrar el avance:', response.status);
+        return response.ok;
     } catch (error) {
-        console.error('Error al cambiar Surf:', error);
+        console.error('Error al registrar el avance:', error);
+        return false;
+    }
+};
+
+// Vuelo a una ciudad: mueve la ficha sin dado. Devuelve si se registró.
+const flyMove = async (playerId, nodeId) => {
+    try {
+        const response = await fetch(`${SERVER_IP}/fly-move`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playerId, nodeId }),
+        });
+        if (!response.ok) console.error('Error al registrar el vuelo:', response.status);
+        return response.ok;
+    } catch (error) {
+        console.error('Error al registrar el vuelo:', error);
+        return false;
+    }
+};
+
+// Tirada de captura: solo cuenta la cara. Devuelve si se registró.
+const captureRoll = async (playerId, die, pokedex) => {
+    try {
+        const response = await fetch(`${SERVER_IP}/capture-roll`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playerId, die, pokedex }),
+        });
+        if (!response.ok) console.error('Error al registrar la captura:', response.status);
+        return response.ok;
+    } catch (error) {
+        console.error('Error al registrar la captura:', error);
+        return false;
     }
 };
 
@@ -1171,15 +1227,16 @@ return (
             <Route path="/selectGeneration" element={<SelectGeneration onSetGeneration={setGeneration} />} />
             <Route path="/menuPlayers" element={<MenuPlayers addPlayer={addPlayer} generation={game.generation} />} />
             <Route path="/game" element={<Player currentPlayerTurn={game.players[game.currentTurn]} currentPlayerView={game.players[game.currentView]} AllPlayers={game.players}onNextTurn={nextTurn} onPrevTurn={prevTurn} onNextView={nextView} onPrevView={prevView} onAddPokemon={addPokemonToPlayer} onEvolvePokemon={evolvePokemon} onDeletePokemon={removePokemonToPlayer} onUpdateCoins={updateCoins} increaseLevel={increaseLevel} badgeWon={badgeWon} badgeLost={badgeLost}
-            onAttach={attachItem} game={game} onStartBattle={startBattle} onChangeState={changeState} onChangeStatus={changeStatus} onDecreaseStatusCounter={decreaseStatusCounter} wildBattle={wildBattle} playerBattle={playerBattle} LeaderBattle={LeaderBattle} attachTM={attachTM} attachMega={attachMega} attachTera={attachTera} attachEquip={attachEquip} attachLegendary={attachLegendary} toggleDynamax={toggleDynamax} onApprovePurchase={approvePurchase} onDenyPurchase={denyPurchase} onMasterPurchase={masterPurchase} onSetStoreDiscount={setStoreDiscount} onTradePokemon={tradePokemon} onPauseGame={pauseGame} onEndGame={endGame} onSetFieldMove={setFieldMove}/>} />
+            onAttach={attachItem} game={game} onStartBattle={startBattle} onChangeState={changeState} onChangeStatus={changeStatus} onDecreaseStatusCounter={decreaseStatusCounter} wildBattle={wildBattle} playerBattle={playerBattle} LeaderBattle={LeaderBattle} attachTM={attachTM} attachMega={attachMega} attachTera={attachTera} attachEquip={attachEquip} attachLegendary={attachLegendary} toggleDynamax={toggleDynamax} onApprovePurchase={approvePurchase} onDenyPurchase={denyPurchase} onMasterPurchase={masterPurchase} onSetStoreDiscount={setStoreDiscount} onTradePokemon={tradePokemon} onPauseGame={pauseGame} onSaveGame={saveGame} onEndGame={endGame} onSetFieldMove={setFieldMove}/>} />
             <Route path="/home" element={<HomeMenu />} />
             <Route path="/players" element={<AllPlayers />} />
             {/* Marcador limpio para dejar fijo en otra pantalla. React Router
                 no distingue mayúsculas, así que /Score entra por aquí igual. */}
             <Route path="/Table" element={<Score />} />
             <Route path="/battle" element={ <Stadium game={game} player={game.players[game.currentTurn]} rival={game.CurrentRival}  onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onToggleBattlePublic={toggleBattlePublic} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} increaseLevel={increaseLevel} changeState={changeState}/>} />
-            <Route path="/pokedex/:playerId" element={<SimPlayer game={game} onSimWildBattle={simWildBattle} onSimLeaderBattle={simLeaderBattle} onSimPlayerBattle={simPlayerBattle} onChangeState={changeState} onIncreaseLevel={increaseLevel} onStartSimMirror={startSimMirror} onSimRematch={simRematch} onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onSetFormsView={onSetFormsView} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} onToggleBattlePublic={toggleBattlePublic} onEvolvePokemon={evolvePokemon} onNextTurn={nextTurn} onAddPokemon={addPokemonToPlayer} onRemovePokemon={removePokemonToPlayer} onAttach={attachItem} attachTM={attachTM} attachMega={attachMega} attachTera={attachTera} attachEquip={attachEquip} attachLegendary={attachLegendary} onRaidStart={raidStart} onRaidTeam={raidTeam} onRaidRound={raidRound} onRaidFinish={raidFinish} onRaidClear={raidClear} onHordeStart={hordeStart} onHordeTeam={hordeTeam} onHordeRound={hordeRound} onHordeFinish={hordeFinish} onHordeClear={hordeClear} onTrainerStart={trainerBattleStart} onTrainerRound={trainerBattleRound} onTrainerClear={trainerBattleClear} onRoyaleStart={royaleStart} onRoyaleRound={royaleRound} onRoyaleClear={royaleClear} onFrontierStart={frontierBattleStart} onFrontierFinish={frontierBattleFinish} onFrontierClear={frontierBattleClear} onPokeStarStart={pokeStarStart} onPokeStarLevel={pokeStarLevel} onPokeStarClear={pokeStarClear} onMegaForms={megaForms} onRandomMega={randomMega} onSimMegaBattle={simMegaBattle} onUndergroundBattle={undergroundBattle} onEventMirror={eventMirror} onBagAdd={bagAdd} onBagRemove={bagRemove} onMarkEventUsed={markEventUsed} onSetFieldMove={setFieldMove} onMovePlayerMap={updateMapPosition} onToggleSurf={toggleSurf}/>} />
+            <Route path="/pokedex/:playerId" element={<SimPlayer game={game} onSimWildBattle={simWildBattle} onSimLeaderBattle={simLeaderBattle} onSimPlayerBattle={simPlayerBattle} onChangeState={changeState} onIncreaseLevel={increaseLevel} onStartSimMirror={startSimMirror} onSimRematch={simRematch} onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onSetFormsView={onSetFormsView} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} onToggleBattlePublic={toggleBattlePublic} onEvolvePokemon={evolvePokemon} onNextTurn={playerNextTurn} onAddPokemon={addPokemonToPlayer} onRemovePokemon={removePokemonToPlayer} onAttach={attachItem} attachTM={attachTM} attachMega={attachMega} attachTera={attachTera} attachEquip={attachEquip} attachLegendary={attachLegendary} onRaidStart={raidStart} onRaidTeam={raidTeam} onRaidRound={raidRound} onRaidFinish={raidFinish} onRaidClear={raidClear} onHordeStart={hordeStart} onHordeTeam={hordeTeam} onHordeRound={hordeRound} onHordeFinish={hordeFinish} onHordeClear={hordeClear} onTrainerStart={trainerBattleStart} onTrainerRound={trainerBattleRound} onTrainerClear={trainerBattleClear} onRoyaleStart={royaleStart} onRoyaleRound={royaleRound} onRoyaleClear={royaleClear} onFrontierStart={frontierBattleStart} onFrontierFinish={frontierBattleFinish} onFrontierClear={frontierBattleClear} onPokeStarStart={pokeStarStart} onPokeStarLevel={pokeStarLevel} onPokeStarClear={pokeStarClear} onMegaForms={megaForms} onRandomMega={randomMega} onSimMegaBattle={simMegaBattle} onUndergroundBattle={undergroundBattle} onEventMirror={eventMirror} onBagAdd={bagAdd} onBagRemove={bagRemove} onMarkEventUsed={markEventUsed} onSetFieldMove={setFieldMove} onMovePlayerMap={updateMapPosition} onRollMove={rollMove} onFlyMove={flyMove} onCaptureRoll={captureRoll}/>} />
             <Route path="/progress" element={<ProgressChart />} />
+            <Route path="/stats" element={<Stats />} />
             {/* Editor del tablero: coloca gimnasios y nodos, y los guarda en
                 Backend/saves/. No forma parte de la partida — es herramienta. */}
             <Route path="/map-editor" element={<MapEditor />} />

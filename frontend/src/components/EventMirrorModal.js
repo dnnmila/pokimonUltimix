@@ -3,6 +3,7 @@ import { getSimEvent } from '../data/simEvents';
 import { typeColor, typeLabel } from '../pokemonTypes';
 import { tokenColorHex, tokenColorLabel } from '../data/tokenColors';
 import mapaUnderground from '../images/underground/sinnoh-underground.jpg';
+import { playerNick } from '../moteName';
 
 // Eventos que además de fichas traen una lámina que mirar. No viaja por el
 // espejo: la imagen está en el mismo bundle que esta pantalla, así que basta
@@ -94,7 +95,7 @@ const EventMirrorModal = ({ game }) => {
                             <div className="evmirror-head-en">{ficha.title}</div>
                         )}
                     </div>
-                    <div className="evmirror-head-host">{view.hostName}</div>
+                    <div className="evmirror-head-host">{playerNick(game.players, view.hostName)}</div>
                 </div>
 
                 {/* Lo que el jugador ha ido eligiendo. Se pinta aunque todavía no
