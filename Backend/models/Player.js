@@ -47,10 +47,6 @@ class Player {
         // el mapa deja elegir cualquier nodo como salida en ese caso.
         // Es el id del nodo (`node-…` de boardNodes, o `gym-N` de mapCoords).
         this.mapNodeId = null;
-        // Habilidad Surf. Las casillas de tipo `surf` del tablero no se pueden
-        // pisar hasta tenerla. Hoy se activa a mano desde el mapa; el día que
-        // haya un objeto o evento que la conceda, bastará con ponerla a true.
-        this.surf = false;
         // Reto de medalla en curso, o null: { badge, gymName, round, startedAt }.
         // Se abre al retar a un líder desde la tablet y solo se cierra de dos
         // maneras: ganando el combate (se borra sin más) o perdiéndolo, que
@@ -60,6 +56,22 @@ class Player {
         // —que es justo lo que pasaba antes: el dado decía que habías perdido y
         // nadie volvía a tocar la tablet, así que la derrota no se apuntaba.
         this.gymChallenge = null;
+        // Cuántas veces ha salido cada cara (1-6) en esta partida, por tipo de
+        // dado: avance por el tablero, batalla y captura. El total de tiradas
+        // de un tipo es la suma de sus seis caras.
+        this.diceRolls = {
+            move:    { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+            battle:  { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+            capture: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+        };
+        // Avance del turno en curso: se tira una vez por turno, y quien pelea o
+        // intenta capturar antes de tirar ya no puede avanzar.
+        this.hasMoved = false;
+        this.foughtThisTurn = false;
+        // POKEDEX que ya intentó capturar en este turno: hay un solo tiro por
+        // Pokémon, salvo que use la carta de repetir. Los tres se limpian en
+        // Game.nextTurn.
+        this.captureTried = [];
 
 
     }
@@ -330,6 +342,21 @@ class Player {
     // borran las marcas y vuelven a estar todos disponibles.
     resetTurnEvents() {
         this.eventsUsed = {};
+    }
+
+    resetTurnMove() {
+        this.hasMoved = false;
+        this.foughtThisTurn = false;
+        this.captureTried = [];
+    }
+
+    canRollMove() {
+        return !this.hasMoved && !this.foughtThisTurn;
+    }
+
+    // Suma la cara que salió. `kind`: 'move' | 'battle' | 'capture'.
+    countDie(kind, face) {
+        this.diceRolls[kind][face] += 1;
     }
 
     changeStatus(idPokemon,status){

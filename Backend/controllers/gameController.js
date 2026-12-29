@@ -952,6 +952,8 @@ export const setGeneration = async (req, res) => {
 export const endGame = async (req, res) => {
     try {
         const game = getGame();
+        // El último combate no llega a pasar turno: se cuentan aquí sus dados
+        game.countBattleDice();
         game.paused = true;
         game.pausedAt = null;
         game.players.forEach(p => { p.turnStartTime = null; });
@@ -1074,7 +1076,7 @@ export const getPokemonList = async (req, res) => {
 
         // NAME puede traer markup <i></i> en las formas alternas — se limpia para poder buscarlo
         const rows = await db.all(
-            `SELECT POKEDEX, NAME, TYPE1, TYPE2, LEVEL, TOKEN_COLOR
+            `SELECT POKEDEX, NAME, TYPE1, TYPE2, LEVEL, TOKEN_COLOR, CATCH_VALUE, ABILITIES
              FROM pokemons
              WHERE FORM = 'Normal' AND POKEDEX IS NOT NULL AND POKEDEX <> ''
              GROUP BY POKEDEX
@@ -1090,6 +1092,9 @@ export const getPokemonList = async (req, res) => {
             type2: r.TYPE2,
             level: r.LEVEL,
             tokenColor: r.TOKEN_COLOR || null,
+            // Los llena tools/import-catch-abilities.py. null = sin valor conocido
+            catchValue: r.CATCH_VALUE,
+            abilities: r.ABILITIES ? r.ABILITIES.split(',') : [],
         }));
 
         res.status(200).json(list);

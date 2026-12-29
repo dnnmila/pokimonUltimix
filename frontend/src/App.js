@@ -744,17 +744,35 @@ const updateMapPosition = async (playerId, nodeId) => {
     }
 };
 
-// Habilidad Surf: abre las casillas de agua del tablero del mapa.
-const toggleSurf = async (playerId, value) => {
+// Tirada de avance: cuenta la cara y mueve la ficha. Devuelve si se registró.
+const rollMove = async (playerId, die, nodeId) => {
     try {
-        const response = await fetch(`${SERVER_IP}/toggle-surf`, {
+        const response = await fetch(`${SERVER_IP}/roll-move`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ playerId, value }),
+            body: JSON.stringify({ playerId, die, nodeId }),
         });
-        if (!response.ok) console.error('Error al cambiar Surf:', response.status);
+        if (!response.ok) console.error('Error al registrar el avance:', response.status);
+        return response.ok;
     } catch (error) {
-        console.error('Error al cambiar Surf:', error);
+        console.error('Error al registrar el avance:', error);
+        return false;
+    }
+};
+
+// Tirada de captura: solo cuenta la cara. Devuelve si se registró.
+const captureRoll = async (playerId, die, pokedex, retry) => {
+    try {
+        const response = await fetch(`${SERVER_IP}/capture-roll`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playerId, die, pokedex, retry }),
+        });
+        if (!response.ok) console.error('Error al registrar la captura:', response.status);
+        return response.ok;
+    } catch (error) {
+        console.error('Error al registrar la captura:', error);
+        return false;
     }
 };
 
@@ -1178,7 +1196,7 @@ return (
                 no distingue mayúsculas, así que /Score entra por aquí igual. */}
             <Route path="/Table" element={<Score />} />
             <Route path="/battle" element={ <Stadium game={game} player={game.players[game.currentTurn]} rival={game.CurrentRival}  onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onToggleBattlePublic={toggleBattlePublic} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} increaseLevel={increaseLevel} changeState={changeState}/>} />
-            <Route path="/pokedex/:playerId" element={<SimPlayer game={game} onSimWildBattle={simWildBattle} onSimLeaderBattle={simLeaderBattle} onSimPlayerBattle={simPlayerBattle} onChangeState={changeState} onIncreaseLevel={increaseLevel} onStartSimMirror={startSimMirror} onSimRematch={simRematch} onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onSetFormsView={onSetFormsView} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} onToggleBattlePublic={toggleBattlePublic} onEvolvePokemon={evolvePokemon} onNextTurn={nextTurn} onAddPokemon={addPokemonToPlayer} onRemovePokemon={removePokemonToPlayer} onAttach={attachItem} attachTM={attachTM} attachMega={attachMega} attachTera={attachTera} attachEquip={attachEquip} attachLegendary={attachLegendary} onRaidStart={raidStart} onRaidTeam={raidTeam} onRaidRound={raidRound} onRaidFinish={raidFinish} onRaidClear={raidClear} onHordeStart={hordeStart} onHordeTeam={hordeTeam} onHordeRound={hordeRound} onHordeFinish={hordeFinish} onHordeClear={hordeClear} onTrainerStart={trainerBattleStart} onTrainerRound={trainerBattleRound} onTrainerClear={trainerBattleClear} onRoyaleStart={royaleStart} onRoyaleRound={royaleRound} onRoyaleClear={royaleClear} onFrontierStart={frontierBattleStart} onFrontierFinish={frontierBattleFinish} onFrontierClear={frontierBattleClear} onPokeStarStart={pokeStarStart} onPokeStarLevel={pokeStarLevel} onPokeStarClear={pokeStarClear} onMegaForms={megaForms} onRandomMega={randomMega} onSimMegaBattle={simMegaBattle} onUndergroundBattle={undergroundBattle} onEventMirror={eventMirror} onBagAdd={bagAdd} onBagRemove={bagRemove} onMarkEventUsed={markEventUsed} onSetFieldMove={setFieldMove} onMovePlayerMap={updateMapPosition} onToggleSurf={toggleSurf}/>} />
+            <Route path="/pokedex/:playerId" element={<SimPlayer game={game} onSimWildBattle={simWildBattle} onSimLeaderBattle={simLeaderBattle} onSimPlayerBattle={simPlayerBattle} onChangeState={changeState} onIncreaseLevel={increaseLevel} onStartSimMirror={startSimMirror} onSimRematch={simRematch} onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onSetFormsView={onSetFormsView} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} onToggleBattlePublic={toggleBattlePublic} onEvolvePokemon={evolvePokemon} onNextTurn={nextTurn} onAddPokemon={addPokemonToPlayer} onRemovePokemon={removePokemonToPlayer} onAttach={attachItem} attachTM={attachTM} attachMega={attachMega} attachTera={attachTera} attachEquip={attachEquip} attachLegendary={attachLegendary} onRaidStart={raidStart} onRaidTeam={raidTeam} onRaidRound={raidRound} onRaidFinish={raidFinish} onRaidClear={raidClear} onHordeStart={hordeStart} onHordeTeam={hordeTeam} onHordeRound={hordeRound} onHordeFinish={hordeFinish} onHordeClear={hordeClear} onTrainerStart={trainerBattleStart} onTrainerRound={trainerBattleRound} onTrainerClear={trainerBattleClear} onRoyaleStart={royaleStart} onRoyaleRound={royaleRound} onRoyaleClear={royaleClear} onFrontierStart={frontierBattleStart} onFrontierFinish={frontierBattleFinish} onFrontierClear={frontierBattleClear} onPokeStarStart={pokeStarStart} onPokeStarLevel={pokeStarLevel} onPokeStarClear={pokeStarClear} onMegaForms={megaForms} onRandomMega={randomMega} onSimMegaBattle={simMegaBattle} onUndergroundBattle={undergroundBattle} onEventMirror={eventMirror} onBagAdd={bagAdd} onBagRemove={bagRemove} onMarkEventUsed={markEventUsed} onSetFieldMove={setFieldMove} onMovePlayerMap={updateMapPosition} onRollMove={rollMove} onCaptureRoll={captureRoll}/>} />
             <Route path="/progress" element={<ProgressChart />} />
             {/* Editor del tablero: coloca gimnasios y nodos, y los guarda en
                 Backend/saves/. No forma parte de la partida — es herramienta. */}

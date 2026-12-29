@@ -286,6 +286,17 @@ class Game {
         }
     }
 
+    // Pasa los dados de la ronda al conteo del jugador en turno. Se llama justo
+    // antes de limpiarlos y no con cada toque: así corregir una cara con ↺ no
+    // cuenta dos veces. Los del rival no se cuentan, los tire quien los tire.
+    countBattleDice() {
+        const player = this.players[this.currentTurn];
+        for (const face of this.myPlayerDiceRows || []) {
+            if (player && face >= 1 && face <= 6) player.countDie('battle', face);
+        }
+        this.myPlayerDiceRows = [];
+    }
+
     setBattleBonusFinal(player, bonus) {
         if (player === 'MyPlayer') this.myBonusFinal = bonus;
         else if (player === 'Rival') this.rivalBonusFinal = bonus;
@@ -310,11 +321,20 @@ class Game {
     setBattlePhase(phase) {
         console.log('setting battle phase ' + phase);
         this.battlePhase = phase;
-        if (phase === 'AttackSelection') {
+        // Elegidos los Pokémon ya hay combate: quien pelea antes de tirar el
+        // dado de avance se queda donde está. Volver atrás desde la pantalla de
+        // selección no cuenta.
+        if (this.battlePublic && phase !== 'PokemonSelection' && this.players[this.currentTurn]) {
+            this.players[this.currentTurn].foughtThisTurn = true;
+        }
+        // Cualquier fase que no sea la de tirar empieza sin dados en la mesa
+        if (phase !== 'RollDice') {
+            this.countBattleDice();
             this.myPlayerDice = 0;
             this.myRivalDice = 0;
-            this.myPlayerDiceRows = [];
             this.myRivalDiceRows = [];
+        }
+        if (phase === 'AttackSelection') {
             this.myPlayerTotal = 0;
             this.myRivalTotal = 0;
             this.myPlayerExtra = 0;
@@ -327,6 +347,7 @@ class Game {
         if (!isCurrentTurn) return;
         const player = this.players.find(p => p.id === playerId);
         if (!player?.simRival) return;
+        this.countBattleDice();
         this.CurrentRival = player.simRival;
         this.battlePublic = true;
         this.battlePhase = 'PokemonSelection';
@@ -386,6 +407,8 @@ class Game {
     }
 
     nextTurn() {
+        // Antes de cambiar de jugador: los dados son de quien sale
+        this.countBattleDice();
 
         const now = this.turnClock();
 
@@ -406,6 +429,9 @@ class Game {
             // Los eventos son una vez por turno: al entrar el jugador vuelven
             // a estar todos disponibles.
             this.players[this.currentTurn].resetTurnEvents();
+            // Solo aquí y no en previousTurn: volver atrás para corregir algo no
+            // debe regalar otra tirada a quien ya avanzó.
+            this.players[this.currentTurn].resetTurnMove();
         }
 
         if (this.currentTurn === 0) {
@@ -454,6 +480,7 @@ class Game {
     }
 
     previousTurn() {
+        this.countBattleDice();
         const now = this.turnClock();
 
         if (this.currentTurn === 0) {

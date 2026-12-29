@@ -587,6 +587,8 @@ export const gymChallengeStart = async (req, res) => {
         }
         const game = getGame();
         player.startGymChallenge(badge, gymName, game.round);
+        // Retar a un líder gasta el avance del turno
+        player.foughtThisTurn = true;
         updateGameAndNotify();
         res.status(200).json({ message: 'Gym challenge started', gymChallenge: player.gymChallenge });
     } catch (error) {
@@ -1555,19 +1557,60 @@ export const updateMapPosition = async (req, res) => {
     }
 };
 
-// Habilidad Surf: abre las casillas de tipo `surf` del tablero del mapa.
-// `value` opcional; sin él alterna. Se llama desde el mapa mientras no exista
-// un objeto o evento que la conceda.
-export const toggleSurf = async (req, res) => {
+// Tirada de avance: suma la cara al conteo del jugador y mueve su ficha. Las dos
+// cosas van juntas para que no quede una tirada contada sin moverse, ni al revés.
+// `nodeId` null = no había a dónde ir: la tirada cuenta y la ficha se queda.
+export const rollMove = async (req, res) => {
     try {
-        const { playerId, value } = req.body;
+        const { playerId, die, nodeId } = req.body;
         const player = getPlayerById(playerId);
         if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
 
-        player.surf = typeof value === 'boolean' ? value : !player.surf;
+        const game = getGame();
+        if (game.players[game.currentTurn]?.id !== playerId) {
+            return res.status(409).json({ message: 'No es tu turno' });
+        }
+        if (!player.canRollMove()) {
+            return res.status(409).json({ message: 'Ya no puedes avanzar en este turno' });
+        }
+        if (!Number.isInteger(die) || die < 1 || die > 6) {
+            return res.status(400).json({ message: 'El dado tiene que ser de 1 a 6' });
+        }
+
+        player.countDie('move', die);
+        player.hasMoved = true;
+        if (nodeId) player.mapNodeId = nodeId;
         updateGameAndNotify();
 
-        res.status(200).json({ message: 'Surf actualizado', surf: player.surf });
+        res.status(200).json({ message: 'Avance registrado', mapNodeId: player.mapNodeId });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Tirada de captura: solo suma la cara, haya atrapado o no. Quien decide si lo
+// atrapó es la tablet, que luego llama a /add-pokemon como siempre.
+// `retry`: usó la carta de repetir, así que vale otro tiro al mismo Pokémon.
+export const captureRoll = async (req, res) => {
+    try {
+        const { playerId, die, pokedex, retry } = req.body;
+        const player = getPlayerById(playerId);
+        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
+        if (!Number.isInteger(die) || die < 1 || die > 6) {
+            return res.status(400).json({ message: 'El dado tiene que ser de 1 a 6' });
+        }
+
+        if (player.captureTried.includes(pokedex) && !retry) {
+            return res.status(409).json({ message: 'Ya intentaste capturarlo en este turno' });
+        }
+
+        player.countDie('capture', die);
+        player.captureTried.push(pokedex);
+        // Quedarse a capturar gasta el avance del turno
+        const game = getGame();
+        if (game.players[game.currentTurn]?.id === playerId) player.foughtThisTurn = true;
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Tirada de captura registrada' });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

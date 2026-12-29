@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import SERVER_IP from '../../config';
 import { getLeaderArt } from '../../data/leaders';
 import { getTrainerAvatar } from '../../data/trainers';
+import { findReachable } from '../../boardMoves';
 import '../../styles/_modalInteractiveMap.scss';
 
 import mapGen1 from '../../images/maps/gen1.jpg';
@@ -17,6 +18,9 @@ const MAPS = { 1: mapGen1, 2: mapGen2, 3: mapGen3, 4: mapGen4, 5: mapGen5 };
 const ALT_MAX_EXTRA = 10;
 
 const TOTAL_BADGES = 8;
+
+const DICE_FACES = [1, 2, 3, 4, 5, 6];
+const NO_NODES = new Set();
 
 // Umbral de una puerta. `requiredBadges` guarda las medallas marcadas en el
 // editor, pero la regla es «esa medalla o cualquiera superior», así que manda
@@ -44,8 +48,10 @@ const gateMark = (badges) => gateThreshold(badges) ?? '';
 // demás generaciones el modal se queda en el mapa y los líderes, sin ficha ni
 // ruta: no es un fallo, es que sus nodos aún no están colocados en /map-editor.
 //
-// Del tablero se usa la topología, no las reglas: aquí no hay dado ni turnos,
-// solo el camino más corto. Eso sigue siendo cosa de MapPlayer.js.
+// Con `canRoll` (es tu turno y aún no has avanzado) sale además la barra del dado:
+// se marca lo que salió en el dado físico, o se tira el digital, y se toca una de
+// las casillas iluminadas. Eso cuenta la tirada y mueve la ficha (onRollMove).
+// Arrastrar la ficha sigue siendo solo corregir su sitio: no cuenta nada.
 
 // Los dos Pokémon de la carta física del líder (gym3_1, gym3_2).
 const getLeaderPokemon = (gen, order) => {
@@ -114,7 +120,7 @@ const ringOffset = (i, n) => {
     return { dx: Math.cos(angle) * RING_RADIUS, dy: Math.sin(angle) * RING_RADIUS };
 };
 
-const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, onToggleSurf }) => {
+const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, canRoll = false, onRollMove }) => {
     const [gyms, setGyms]           = useState([]);
     const [board, setBoard]         = useState({ nodes: [], edges: [] });
     const [active, setActive]       = useState(null);   // líder abierto en el popup
@@ -125,6 +131,22 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
     // muy visitada tapan el tablero que hay debajo.
     const [showOthers, setShowOthers] = useState(true);
     const wrapperRef = useRef(null);
+    const tokenRef   = useRef(null);
+
+    // Dado de avance. Sobrevive a cerrar el mapa: si no, bastaría con salir y
+    // volver a entrar para repetir una tirada digital que no gustó.
+    const [die, setDie]           = useState(null);
+    const [digital, setDigital]   = useState(false);   // salió del dado digital: no se cambia
+    const [rolling, setRolling]   = useState(false);
+    const [saving, setSaving]     = useState(false);
+    const [rollError, setRollError] = useState(false);
+
+    useEffect(() => {
+        if (canRoll) return;
+        setDie(null);
+        setDigital(false);
+        setRollError(false);
+    }, [canRoll]);
 
     useEffect(() => {
         if (!show) return;
@@ -244,7 +266,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
     const lockReason = useMemo(() => (id) => {
         const node = nodeById[id];
         if (!node) return null;
-        if (node.type === 'surf' && !player?.surf) return { kind: 'surf' };
+        if (node.type === 'surf' && !surf) return { kind: 'surf' };
         const threshold = gateThreshold(node.requiredBadges);
         if (threshold) {
             let abierta = false;
@@ -252,7 +274,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
             if (!abierta) return { kind: 'badge', need: node.requiredBadges, threshold };
         }
         return null;
-    }, [nodeById, player]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [nodeById, player, surf]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const canEnter = useMemo(() => (id) => !lockReason(id), [lockReason]);
 
@@ -292,6 +314,38 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         return extra >= 0 && extra <= ALT_MAX_EXTRA ? best : null;
     }, [route, posId, destNodeId, adjacency, canEnter]);
 
+    const reachable = useMemo(
+        () => (canRoll && die) ? findReachable(posId, die, adjacency, nodeById, canEnter) : NO_NODES,
+        [canRoll, die, posId, adjacency, nodeById, canEnter]);
+
+    // El mapa es más grande que la pantalla: para tirar hay que verse la ficha.
+    const centerToken = () => {
+        if (canRoll) tokenRef.current?.scrollIntoView({ block: 'center', inline: 'center' });
+    };
+    useEffect(() => {
+        if (show && hasBoard) centerToken();
+    }, [show, hasBoard, posId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const handleDigitalRoll = () => {
+        setRolling(true);
+        setDie(null);
+        setTimeout(() => {
+            setDie(1 + Math.floor(Math.random() * 6));
+            setDigital(true);
+            setRolling(false);
+        }, 600);
+    };
+
+    const handleRollMove = async (nodeId) => {
+        if (saving) return;
+        setSaving(true);
+        setRollError(false);
+        const ok = await onRollMove(die, nodeId);
+        setSaving(false);
+        if (ok) onClose?.();
+        else setRollError(true);
+    };
+
     const routeIds  = useMemo(() => new Set(route || []), [route]);
     const altIds    = useMemo(() => new Set(altRoute || []), [altRoute]);
     const stepsLeft = route ? route.length - 1 : null;
@@ -315,7 +369,8 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
     };
 
     const handleTokenDown = (e) => {
-        if (!hasBoard) return;
+        // Con el dado ya puesto se avanza tocando una casilla, no arrastrando
+        if (!hasBoard || (canRoll && (die || rolling))) return;
         e.stopPropagation();
         e.currentTarget.setPointerCapture?.(e.pointerId);
         setDragging(true);
@@ -406,12 +461,11 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                         </div>
                     )}
 
-                    {/* Surf abre las casillas de agua. Se activa aquí a mano
-                        mientras no haya un objeto o evento que la conceda. */}
-                    {hasBoard && onToggleSurf && (
-                        <div className={`imap-surf ${player?.surf ? 'on' : ''}`}
-                             onClick={() => onToggleSurf(!player?.surf)}
-                             title={player?.surf ? 'Surf activo — clic para quitarlo' : 'Sin Surf — clic para activarlo'}>
+                    {/* Surf abre las casillas de agua. Es solo un indicador:
+                        se activa solo con la medalla y el Pokémon (ver SimPlayer). */}
+                    {hasBoard && (
+                        <div className={`imap-surf ${surf ? 'on' : ''}`}
+                             title={surf ? 'Surf activo' : 'Necesitas la medalla 6 o superior y un Pokémon con Surf'}>
                             <span className="imap-surf-icon">≈</span>
                             <span>Surf</span>
                         </div>
@@ -421,9 +475,9 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                 </div>
 
                 <div className="imap-body">
-                    <div className="imap-map-container" onClick={() => setActive(null)}>
+                    <div className={`imap-map-container ${canRoll ? 'with-dice' : ''}`} onClick={() => setActive(null)}>
                         <div className="imap-img-wrapper" ref={wrapperRef}>
-                            <img src={MAPS[generation]} alt={`Mapa Gen ${generation}`} className="imap-img" draggable={false} />
+                            <img src={MAPS[generation]} alt={`Mapa Gen ${generation}`} className="imap-img" draggable={false} onLoad={centerToken} />
 
                             {/* Trazo de la ruta mínima. viewBox 0-100 + preserveAspectRatio
                                 none hace que los % de los nodos sean las coordenadas. */}
@@ -573,9 +627,19 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                                 });
                             })}
 
+                            {/* A dónde se puede llegar con lo que salió */}
+                            {[...reachable].map(id => (
+                                <div key={`reach-${id}`}
+                                     className="imap-reach"
+                                     style={{ left: `${nodeById[id].x}%`, top: `${nodeById[id].y}%` }}
+                                     onClick={e => { e.stopPropagation(); handleRollMove(id); }}
+                                     title="Avanzar a esta casilla" />
+                            ))}
+
                             {/* Ficha del jugador: se arrastra a cualquier casilla */}
                             {hasBoard && tokenNode && (
                                 <div
+                                    ref={tokenRef}
                                     className={`imap-player-token ${dragging ? 'dragging' : ''} ${player?.mapNodeId ? '' : 'unset'}`}
                                     style={{ left: `${tokenNode.x}%`, top: `${tokenNode.y}%` }}
                                     onPointerDown={handleTokenDown}
@@ -600,6 +664,39 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                     {/* Aviso cuando la región aún no tiene tablero dibujado */}
                     {!hasBoard && (
                         <div className="imap-noboard">Esta región aún no tiene tablero: solo mapa y líderes</div>
+                    )}
+
+                    {/* ── Dado de avance ── */}
+                    {canRoll && hasBoard && (
+                        <div className="imap-dice">
+                            <span className="imap-dice-msg">
+                                {rollError ? 'No se pudo registrar el avance. Inténtalo otra vez.'
+                                    : rolling ? 'Tirando…'
+                                    : !die ? '¿Cuánto sacaste?'
+                                    : reachable.size ? `Sacaste ${die}: toca una casilla iluminada`
+                                    : `Sacaste ${die}, pero no hay a dónde avanzar`}
+                            </span>
+                            <div className="imap-dice-faces">
+                                {DICE_FACES.map(n => (
+                                    <button key={n}
+                                            className={`imap-dice-face ${die === n ? 'on' : ''}`}
+                                            disabled={rolling || digital || saving}
+                                            onClick={() => setDie(n)}>
+                                        <img src={require(`../../images/dices/dice${n}.png`)} alt={String(n)} />
+                                    </button>
+                                ))}
+                            </div>
+                            {!digital && (
+                                <button className="imap-dice-btn" disabled={rolling || saving} onClick={handleDigitalRoll}>
+                                    🎲 Dado digital
+                                </button>
+                            )}
+                            {die && reachable.size === 0 && (
+                                <button className="imap-dice-btn" disabled={saving} onClick={() => handleRollMove(null)}>
+                                    Quedarme aquí
+                                </button>
+                            )}
+                        </div>
                     )}
 
                     {/* ── Ficha del líder: modal dentro del modal ── */}
