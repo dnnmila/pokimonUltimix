@@ -4,6 +4,7 @@ import { getTrainerImage } from '../../data/trainers';
 import { getLeaderArt, rivalColorOf } from '../../data/leaders';
 import { typeColor, typeLabel } from '../../pokemonTypes';
 import PokemonName from '../PokemonName';
+import { displayName } from '../../moteName';
 
 // Token de la carta de cada Pokémon del equipo (el mismo arte que la vista
 // previa del SimPlayer): los del líder viven en Leaders<gen>, el resto en
@@ -169,11 +170,11 @@ const ModalBattle = ({ show, onClose, game, playerBattle, LeaderBattle }) => {
                             <div className="mb-group-row">
                                 {rivals.map(player => (
                                     <div key={player.id} className="mb-player-card"
-                                         title={`Retar a ${player.name}`}
+                                         title={`Retar a ${displayName(player)}`}
                                          onClick={() => handlePlayerBattle(player.id)}>
                                         <div className="mb-player-img"
                                              style={{ backgroundImage: `url(${getTrainerImage(player.name)})` }} />
-                                        <div className="mb-player-name">{player.name}</div>
+                                        <div className="mb-player-name">{displayName(player)}</div>
                                     </div>
                                 ))}
                             </div>

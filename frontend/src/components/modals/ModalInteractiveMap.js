@@ -10,6 +10,7 @@ import mapGen2 from '../../images/maps/gen2.png';
 import mapGen3 from '../../images/maps/gen3.png';
 import mapGen4 from '../../images/maps/gen4.png';
 import mapGen5 from '../../images/maps/gen5.jpg';
+import { displayName } from '../../moteName';
 
 const MAPS = { 1: mapGen1, 2: mapGen2, 3: mapGen3, 4: mapGen4, 5: mapGen5 };
 
@@ -21,6 +22,9 @@ const TOTAL_BADGES = 8;
 
 const DICE_FACES = [1, 2, 3, 4, 5, 6];
 const NO_NODES = new Set();
+
+// A dónde se vuela: ciudades con gimnasio o sin él. La Liga no es una ciudad.
+const CITY_TYPES = new Set(['gym', 'city']);
 
 // Umbral de una puerta. `requiredBadges` guarda las medallas marcadas en el
 // editor, pero la regla es «esa medalla o cualquiera superior», así que manda
@@ -52,6 +56,9 @@ const gateMark = (badges) => gateThreshold(badges) ?? '';
 // se marca lo que salió en el dado físico, o se tira el digital, y se toca una de
 // las casillas iluminadas. Eso cuenta la tirada y mueve la ficha (onRollMove).
 // Arrastrar la ficha sigue siendo solo corregir su sitio: no cuenta nada.
+//
+// Con `fly` se puede volar en vez de tirar: se iluminan todas las ciudades, esté
+// abierto o no el camino, y tocar una gasta el avance del turno sin contar dado.
 
 // Los dos Pokémon de la carta física del líder (gym3_1, gym3_2).
 const getLeaderPokemon = (gen, order) => {
@@ -120,7 +127,7 @@ const ringOffset = (i, n) => {
     return { dx: Math.cos(angle) * RING_RADIUS, dy: Math.sin(angle) * RING_RADIUS };
 };
 
-const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, canRoll = false, onRollMove }) => {
+const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, fly = false, canRoll = false, onRollMove, onFly }) => {
     const [gyms, setGyms]           = useState([]);
     const [board, setBoard]         = useState({ nodes: [], edges: [] });
     const [active, setActive]       = useState(null);   // líder abierto en el popup
@@ -138,6 +145,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
     const [die, setDie]           = useState(null);
     const [digital, setDigital]   = useState(false);   // salió del dado digital: no se cambia
     const [rolling, setRolling]   = useState(false);
+    const [flying, setFlying]     = useState(false);   // eligiendo ciudad para volar
     const [saving, setSaving]     = useState(false);
     const [rollError, setRollError] = useState(false);
 
@@ -145,6 +153,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         if (canRoll) return;
         setDie(null);
         setDigital(false);
+        setFlying(false);
         setRollError(false);
     }, [canRoll]);
 
@@ -314,9 +323,11 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         return extra >= 0 && extra <= ALT_MAX_EXTRA ? best : null;
     }, [route, posId, destNodeId, adjacency, canEnter]);
 
-    const reachable = useMemo(
-        () => (canRoll && die) ? findReachable(posId, die, adjacency, nodeById, canEnter) : NO_NODES,
-        [canRoll, die, posId, adjacency, nodeById, canEnter]);
+    const reachable = useMemo(() => {
+        if (!canRoll) return NO_NODES;
+        if (flying) return new Set(allNodes.filter(n => CITY_TYPES.has(n.type) && n.id !== posId).map(n => n.id));
+        return die ? findReachable(posId, die, adjacency, nodeById, canEnter) : NO_NODES;
+    }, [canRoll, flying, die, posId, allNodes, adjacency, nodeById, canEnter]);
 
     // El mapa es más grande que la pantalla: para tirar hay que verse la ficha.
     const centerToken = () => {
@@ -328,6 +339,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
 
     const handleDigitalRoll = () => {
         setRolling(true);
+        setFlying(false);
         setDie(null);
         setTimeout(() => {
             setDie(1 + Math.floor(Math.random() * 6));
@@ -336,11 +348,12 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         }, 600);
     };
 
-    const handleRollMove = async (nodeId) => {
+    // Volando o con el dado, según lo que se haya elegido
+    const handleMove = async (nodeId) => {
         if (saving) return;
         setSaving(true);
         setRollError(false);
-        const ok = await onRollMove(die, nodeId);
+        const ok = await (flying ? onFly(nodeId) : onRollMove(die, nodeId));
         setSaving(false);
         if (ok) onClose?.();
         else setRollError(true);
@@ -369,8 +382,8 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
     };
 
     const handleTokenDown = (e) => {
-        // Con el dado ya puesto se avanza tocando una casilla, no arrastrando
-        if (!hasBoard || (canRoll && (die || rolling))) return;
+        // Volando o con el dado ya puesto se avanza tocando una casilla, no arrastrando
+        if (!hasBoard || (canRoll && (die || rolling || flying))) return;
         e.stopPropagation();
         e.currentTarget.setPointerCapture?.(e.pointerId);
         setDragging(true);
@@ -468,6 +481,14 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                              title={surf ? 'Surf activo' : 'Necesitas la medalla 6 o superior y un Pokémon con Surf'}>
                             <span className="imap-surf-icon">≈</span>
                             <span>Surf</span>
+                        </div>
+                    )}
+
+                    {hasBoard && (
+                        <div className={`imap-surf ${fly ? 'on' : ''}`}
+                             title={fly ? 'Puedes volar a una ciudad en vez de tirar el dado' : 'Necesitas la medalla 3 o superior y un Pokémon con Fly'}>
+                            <span className="imap-surf-icon">🕊️</span>
+                            <span>Fly</span>
                         </div>
                     )}
 
@@ -615,13 +636,13 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                                                  '--dx': `${dx}px`,
                                                  '--dy': `${dy}px`,
                                              }}
-                                             title={`${p.name} — está aquí`}>
+                                             title={`${displayName(p)} — está aquí`}>
                                             {face
                                                 ? <img src={face} alt="" className="imap-other-token-face" />
                                                 : <span className="imap-other-token-initial">
                                                       {p.name?.[0]?.toUpperCase() || '?'}
                                                   </span>}
-                                            <span className="imap-other-token-name">{p.name}</span>
+                                            <span className="imap-other-token-name">{displayName(p)}</span>
                                         </div>
                                     );
                                 });
@@ -632,8 +653,8 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                                 <div key={`reach-${id}`}
                                      className="imap-reach"
                                      style={{ left: `${nodeById[id].x}%`, top: `${nodeById[id].y}%` }}
-                                     onClick={e => { e.stopPropagation(); handleRollMove(id); }}
-                                     title="Avanzar a esta casilla" />
+                                     onClick={e => { e.stopPropagation(); handleMove(id); }}
+                                     title={flying ? 'Volar a esta ciudad' : 'Avanzar a esta casilla'} />
                             ))}
 
                             {/* Ficha del jugador: se arrastra a cualquier casilla */}
@@ -647,7 +668,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                                     onPointerUp={handleTokenUp}
                                     onPointerCancel={handleTokenUp}
                                     onClick={e => e.stopPropagation()}
-                                    title={`${player?.name || 'Tu ficha'} — arrástrala a otra casilla`}
+                                    title={`${displayName(player) || 'Tu ficha'} — arrástrala a otra casilla`}
                                 >
                                     {/* Tarjeta con pico, no círculo: los redondos con
                                         foto ya son los líderes de gimnasio, y las
@@ -671,6 +692,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                         <div className="imap-dice">
                             <span className="imap-dice-msg">
                                 {rollError ? 'No se pudo registrar el avance. Inténtalo otra vez.'
+                                    : flying ? 'Toca la ciudad a la que quieres volar'
                                     : rolling ? 'Tirando…'
                                     : !die ? '¿Cuánto sacaste?'
                                     : reachable.size ? `Sacaste ${die}: toca una casilla iluminada`
@@ -681,7 +703,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                                     <button key={n}
                                             className={`imap-dice-face ${die === n ? 'on' : ''}`}
                                             disabled={rolling || digital || saving}
-                                            onClick={() => setDie(n)}>
+                                            onClick={() => { setFlying(false); setDie(n); }}>
                                         <img src={require(`../../images/dices/dice${n}.png`)} alt={String(n)} />
                                     </button>
                                 ))}
@@ -691,8 +713,17 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                                     🎲 Dado digital
                                 </button>
                             )}
+                            {/* Con el digital ya tirado no: sería tirar y, si no gusta, volar */}
+                            {fly && !digital && (
+                                <button className={`imap-dice-btn imap-fly-btn ${flying ? 'on' : ''}`}
+                                        aria-pressed={flying}
+                                        disabled={rolling || saving}
+                                        onClick={() => { setDie(null); setFlying(f => !f); }}>
+                                    🕊️ {flying ? 'Mejor tirar el dado' : 'Volar'}
+                                </button>
+                            )}
                             {die && reachable.size === 0 && (
-                                <button className="imap-dice-btn" disabled={saving} onClick={() => handleRollMove(null)}>
+                                <button className="imap-dice-btn" disabled={saving} onClick={() => handleMove(null)}>
                                     Quedarme aquí
                                 </button>
                             )}

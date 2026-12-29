@@ -492,6 +492,9 @@
     font-size: 1.15rem;
     font-weight: bold;
     line-height: 1;
+    cursor: pointer;
+
+    i { font-size: 0.8em; font-style: normal; opacity: 0.6; }
 }
 
 .sim-hud-trainer-coins {
@@ -508,6 +511,80 @@
     flex: 1;
     min-width: 0;
 }
+
+// Resumen de dados del jugador, a la derecha de las medallas
+.sim-hud-dice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+    padding: 0.4rem 0.9rem;
+    border: none;
+    border-radius: 12px;
+    background: var(--hud-card);
+    color: var(--hud-ink);
+    font: inherit;
+    box-shadow: var(--hud-shadow);
+    cursor: pointer;
+}
+
+.sim-hud-dice-title { font-size: 0.75rem; font-weight: bold; }
+.sim-hud-dice-row { display: flex; gap: 0.8rem; }
+
+.sim-hud-dice-kind {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.68rem;
+    color: var(--hud-dim);
+
+    b { font-size: 1.1rem; line-height: 1.1; color: var(--hud-ink); }
+}
+
+.sim-dice-modal {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    max-width: 94vw;
+    max-height: 94vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 1.4rem 1.6rem;
+    border-radius: 16px;
+    background: var(--hud-card);
+    color: var(--hud-ink);
+    box-shadow: 0 14px 44px rgba(10, 24, 50, 0.45);
+
+    --dh-bar: var(--hud-blue);
+    --dh-ink: var(--hud-ink);
+    --dh-line: rgba(var(--hud-ink-rgb), 0.25);
+}
+
+.sim-dice-modal-title { font-size: 1.3rem; font-weight: bold; }
+
+.sim-dice-modal-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem 1.4rem;
+
+    &.is-total {
+        padding-top: 0.8rem;
+        border-top: 2px solid rgba(var(--hud-ink-rgb), 0.2);
+    }
+}
+
+.sim-dice-modal-kind {
+    width: 7rem;
+    font-weight: bold;
+
+    span { display: block; font-size: 0.85rem; font-weight: normal; color: var(--hud-dim); }
+}
+
+.sim-dice-modal-note { font-size: 0.8rem; color: var(--hud-dim); text-align: center; }
 
 .sim-hud-badges-title {
     font-size: 0.7rem;

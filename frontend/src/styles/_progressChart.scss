@@ -263,3 +263,67 @@ $pt-names-w: 190px;
     font-size: 0.75rem;
     line-height: 1.2;
 }
+
+// ─── Conteo de dados ─────────────────────────────────────────────────────────
+.pt-dice {
+    width: 100%;
+    max-width: 1200px;
+    box-sizing: border-box;
+    overflow-x: auto;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    font-family: $pt-font;
+    color: white;
+
+    --dh-bar: #3987e5;
+    --dh-ink: rgba(255, 255, 255, 0.9);
+    --dh-line: rgba(255, 255, 255, 0.2);
+
+    table { width: 100%; border-collapse: collapse; }
+
+    th, td { padding: 0.7rem 0.9rem; text-align: center; }
+
+    thead th {
+        color: rgba(255, 255, 255, 0.65);
+        font-size: 0.9rem;
+        letter-spacing: 0.05em;
+    }
+
+    tbody tr { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+
+    tbody th {
+        width: $pt-names-w;
+        box-sizing: border-box;
+        border-left: 3px solid var(--pt-color);
+        font-weight: normal;
+    }
+
+    // Los totales, por columna y por fila, un tono aparte de los datos sueltos
+    .pt-dice-sum { background: rgba(255, 255, 255, 0.05); }
+
+    tfoot tr {
+        border-top: 2px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.05);
+    }
+}
+
+.pt-dice-title {
+    margin-top: 1rem;
+    font-size: 1.4rem;
+    font-family: $pt-font;
+    color: #f0d080;
+    letter-spacing: 0.05em;
+}
+
+.pt-dice-player {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.pt-dice-total {
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.65);
+}

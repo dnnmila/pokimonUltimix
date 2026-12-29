@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { MOTE_MAX_LENGTH, moteOf } from '../../moteName';
 
-// Poner o quitar el mote de un Pokémon. Se abre desde SimPlayer pulsando el
-// nombre en la tarjeta del equipo.
-const ModalMote = ({ show, pokemon, onSave, onClose }) => {
+// Poner o quitar el mote de un Pokémon o el del propio jugador. Se abre desde
+// SimPlayer pulsando el nombre, en la tarjeta del equipo o en la cabecera.
+// `pokemon` es a quien se le pone; con un jugador se pasan además su foto (`img`)
+// y el texto de ayuda (`hint`).
+const ModalMote = ({ show, pokemon, img, hint = 'El mote es solo visual: el nombre real no cambia.', onSave, onClose }) => {
     const [value, setValue] = useState('');
 
     // El modal no se desmonta entre un Pokémon y otro, así que el input hay que
@@ -38,7 +40,7 @@ const ModalMote = ({ show, pokemon, onSave, onClose }) => {
 
                 <div className="modal-mote__pkm">
                     <div className="modal-mote__img"
-                         style={{ backgroundImage: `url(${getImageUrl(pokemon.pokedex)})` }} />
+                         style={{ backgroundImage: `url(${img || getImageUrl(pokemon.pokedex)})` }} />
                     <div className="modal-mote__real">{pokemon.name}</div>
                 </div>
 
@@ -53,7 +55,7 @@ const ModalMote = ({ show, pokemon, onSave, onClose }) => {
 
                 <div className="modal-mote__hint">
                     {MOTE_MAX_LENGTH - value.length} caracteres restantes.
-                    El mote es solo visual: el nombre real no cambia.
+                    {' '}{hint}
                 </div>
 
                 <div className="modal-mote__actions">

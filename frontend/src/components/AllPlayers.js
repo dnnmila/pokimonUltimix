@@ -7,6 +7,7 @@ import ModalVictory from './modals/ModalVictory';
 
 import SERVER_IP from '../config';
 import { STORE_ITEMS } from './modals/storeItems';
+import { playerNick } from '../moteName';
 
 // El catálogo vivo sale del mismo sitio que las dos tiendas (máster y
 // SimPlayer), así los iconos del aviso de compra no se separan de los precios.
@@ -135,7 +136,7 @@ const AllPlayers = ({ showOverlays = true }) => {
                     <div className="sale-notification-text">
                         SALE UN <span className="sale-notification-item">{saleNotification.item}</span> CON TODO
                     </div>
-                    <div className="sale-notification-player">{saleNotification.playerName}</div>
+                    <div className="sale-notification-player">{playerNick(game.players, saleNotification.playerName)}</div>
                 </div>
             )}
             {/* Las filas se reparten el alto sobrante: ya no hace falta calcular

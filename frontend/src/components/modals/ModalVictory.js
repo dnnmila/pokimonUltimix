@@ -1,5 +1,6 @@
 import coronaImg from '../../images/corona.png';
 import campionImg from '../../images/badges/campion.png';
+import { displayName } from '../../moteName';
 
 const CONFETTI_COLORS = ['#f0d080', '#f472b6', '#60a5fa', '#4ade80', '#f87171', '#c084fc', '#ffffff'];
 
@@ -45,7 +46,7 @@ const ModalVictory = ({ player }) => {
             <div className="victory-content">
                 <img src={coronaImg} alt="corona" className="victory-crown" />
                 <div className="victory-title">¡CAMPEÓN!</div>
-                <div className="victory-name">{player.name}</div>
+                <div className="victory-name">{displayName(player)}</div>
                 <img src={campionImg} alt="campion" className="victory-badge" />
 
                 <div className="victory-pokemons">

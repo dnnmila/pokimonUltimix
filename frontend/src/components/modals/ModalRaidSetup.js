@@ -7,6 +7,7 @@ import TOKEN_COLORS, { tokenColorHex, tokenColorLabel } from '../../data/tokenCo
 import { applyDynamax, canDynamax } from '../../data/maxMoves';
 import { applyTera, hasTeraOrb } from '../../data/teraTypes';
 import { mirrorPkm, mirrorView, mirrorClosed } from '../../data/eventMirror';
+import { displayName } from '../../moteName';
 
 // Montaje de la Incursión Max, en dos pasos.
 //
@@ -185,7 +186,7 @@ const ModalRaidSetup = ({
         const owner = allPlayers.find(p => p.id === slot.ownerId);
         const base = owner?.pokemons?.find(p => p.id === slot.pokemonId);
         const pkm = (owner?.id === player.id && base) ? resolveForm(base, slot.form) : base;
-        return { name: pkm?.name || '—', sub: owner?.name || '', pkm };
+        return { name: pkm?.name || '—', sub: displayName(owner), pkm };
     };
 
     // Espejo (ver data/eventMirror.js). El jefe arriba y, en cuanto empieza a
@@ -398,7 +399,7 @@ const ModalRaidSetup = ({
                                 </div>
 
                                 <div className="raid-picker-group">
-                                    <div className="raid-picker-group-name">{player.name} (tú)</div>
+                                    <div className="raid-picker-group-name">{displayName(player)} (tú)</div>
                                     <div className="raid-picker-row">
                                         {(player.pokemons || []).map(pkm => (
                                             <div
@@ -418,7 +419,7 @@ const ModalRaidSetup = ({
 
                                 {openSlot > 0 && others.map(other => (
                                     <div className="raid-picker-group" key={other.id}>
-                                        <div className="raid-picker-group-name">{other.name}</div>
+                                        <div className="raid-picker-group-name">{displayName(other)}</div>
                                         <div className="raid-picker-row">
                                             {(other.pokemons || []).length === 0
                                                 ? <div className="raid-picker-none">sin equipo</div>

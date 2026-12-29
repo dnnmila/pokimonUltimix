@@ -1,8 +1,8 @@
 import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
-import Pokemons from '../models/Pokemons.js';
+import Pokemons, { MOTE_MAX_LENGTH } from '../models/Pokemons.js';
 import Attacks from '../models/Attacks.js';
-import { getGame ,getPlayerById,updateGameAndNotify,getPokemonById } from '../gameInstance.js';
+import { getGame ,getPlayerById,updateGameAndNotify,getPokemonById,saveGame } from '../gameInstance.js';
 import { isLegendaryBase, isLegendaryFormOf, legendaryFormsOf } from '../data/legendaryEvos.js';
 
 // Niveles extra que puede acumular un Pokémon por encima del nivel de su ficha.
@@ -531,11 +531,17 @@ export const badgeWon  = async (req, res) => {
         gameForHistory.badgeHistory.push({ round: gameForHistory.round, timestamp: Date.now(), playerId: player.id, playerName: player.name, badge: numBadge, action: 'won' });
         if (numBadge === 10) {
             const game = getGame();
+            // Aquí se acaba, sin pasar turno: se apuntan los dados del último
+            // combate y el tiempo del turno en curso.
+            game.countBattleDice();
+            const now = game.turnClock();
+            game.players.forEach(p => { p.endTurn(now); p.turnTime(p.timeSpent); });
             game.paused = true;
             game.pausedAt = null;
             game.ended = true;
+            game.endedAt = Date.now();
             game.winner = player.id;
-            game.players.forEach(p => { p.turnStartTime = null; });
+            saveGame();
         }
         updateGameAndNotify();
         // Aquí, lógica para actualizar el jugador en la base de datos con el nuevo Pokémon
@@ -562,8 +568,10 @@ export const badgeLost = async (req, res) => {
         if (numBadge === 10) {
             const game = getGame();
             game.ended = false;
+            game.endedAt = null;
             game.winner = null;
             game.paused = false;
+            saveGame();
         }
         updateGameAndNotify();
         // Aquí, lógica para actualizar el jugador en la base de datos con el nuevo Pokémon
@@ -1148,6 +1156,21 @@ export const setMote = async (req, res) => {
     }
 };
 
+// Apodo del propio jugador, solo para esta partida. Vacío = se lo quita.
+export const setPlayerMote = async (req, res) => {
+    try {
+        const { playerId, mote } = req.body;
+        const player = getPlayerById(playerId);
+        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
+
+        player.mote = String(mote || '').trim().slice(0, MOTE_MAX_LENGTH);
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Apodo actualizado', mote: player.mote });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 export const decreaseStatusCounter = async (req, res) => {
     try {
         const { playerId, pokemonId } = req.body;
@@ -1588,19 +1611,45 @@ export const rollMove = async (req, res) => {
     }
 };
 
+// Volar a una ciudad: gasta el avance del turno, pero no hay dado que contar. Si
+// puede volar (medalla y Pokémon con Fly) y qué es una ciudad lo decide el mapa.
+export const flyMove = async (req, res) => {
+    try {
+        const { playerId, nodeId } = req.body;
+        const player = getPlayerById(playerId);
+        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
+
+        const game = getGame();
+        if (game.players[game.currentTurn]?.id !== playerId) {
+            return res.status(409).json({ message: 'No es tu turno' });
+        }
+        if (!player.canRollMove()) {
+            return res.status(409).json({ message: 'Ya no puedes avanzar en este turno' });
+        }
+        if (!nodeId) return res.status(400).json({ message: 'Falta la ciudad' });
+
+        player.hasMoved = true;
+        player.mapNodeId = nodeId;
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Vuelo registrado', mapNodeId: player.mapNodeId });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 // Tirada de captura: solo suma la cara, haya atrapado o no. Quien decide si lo
 // atrapó es la tablet, que luego llama a /add-pokemon como siempre.
-// `retry`: usó la carta de repetir, así que vale otro tiro al mismo Pokémon.
+// Hay un solo tiro por Pokémon y turno.
 export const captureRoll = async (req, res) => {
     try {
-        const { playerId, die, pokedex, retry } = req.body;
+        const { playerId, die, pokedex } = req.body;
         const player = getPlayerById(playerId);
         if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
         if (!Number.isInteger(die) || die < 1 || die > 6) {
             return res.status(400).json({ message: 'El dado tiene que ser de 1 a 6' });
         }
 
-        if (player.captureTried.includes(pokedex) && !retry) {
+        if (player.captureTried.includes(pokedex)) {
             return res.status(409).json({ message: 'Ya intentaste capturarlo en este turno' });
         }
 

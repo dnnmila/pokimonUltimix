@@ -125,6 +125,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     color: var(--hud-ink);
+
+    // Los nombres de la lista son cortos, pero un apodo puede llegar a 18
+    // letras: en vez de cortarse, encoge y pasa a varias líneas.
+    &--long {
+        font-size: clamp(0.8rem, 13cqh, 1.5rem);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
 }
 
 // ── Medallas: sin contador, las apagadas quedan en gris ────────────────────

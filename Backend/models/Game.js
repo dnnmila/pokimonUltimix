@@ -53,6 +53,11 @@ class Game {
         this.pausedAt = null;
         this.ended = false;
         this.winner = null;
+        // Fechas de la partida en milisegundos: cuándo empezó, cuándo la ganó
+        // alguien y cuándo se guardó por última vez.
+        this.createdAt = null;
+        this.endedAt = null;
+        this.savedAt = null;
         this.badgeHistory = [];
         // Derrotas contra líderes:
         //   { round, timestamp, playerId, playerName, badge, gymName,

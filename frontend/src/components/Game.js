@@ -2,41 +2,62 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SERVER_IP from '../config';
 import { getGeneration } from '../data/generations';
+import { formatDate, formatTime } from '../formatGame';
 import pokeball from '../images/Poke_Ball.png';
 
 // Arte de fondo de la portada. Cambiar solo esta línea cuando esté lista la
 // ilustración definitiva.
 import startArt from '../images/newSeasonBG.jpg';
 
-const formatTime = (seconds) => {
-    const total = Math.max(0, Math.floor(seconds || 0));
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    if (h > 0) return `${h} h ${m} min`;
-    if (m > 0) return `${m} min`;
-    return `${total} s`;
-};
-
-const formatDate = (value) => {
-    if (!value) return null;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return null;
-    return date.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) +
-        ' · ' + date.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+// Una partida a medias, para continuarla
+const SavedGame = ({ save, busy, onOpen }) => {
+    const region = getGeneration(save.generation);
+    const savedAt = formatDate(save.savedAt);
+    return (
+        <div
+            className='start-save'
+            style={{ '--save-color': region.color, '--save-tint': region.tint }}
+            onClick={onOpen}
+        >
+            <div
+                className='start-save__map'
+                style={region.map ? { backgroundImage: `url(${region.map})` } : {}}
+            />
+            <div className='start-save__info'>
+                <div className='start-save__title'>{savedAt}</div>
+                <div className='start-save__meta'>
+                    <span>{region.region}</span>
+                    <span>{save.players.length} jugadores</span>
+                    <span>Ronda {save.round}</span>
+                    <span>{formatTime(save.timePlayed)}</span>
+                </div>
+                <div className='start-save__players'>
+                    {save.players.map(p => (
+                        <span key={p.id} className='start-save__player'>
+                            {p.name}
+                            <b>{p.badges}</b>
+                        </span>
+                    ))}
+                </div>
+            </div>
+            <button className='start-save__open' disabled={busy}>Abrir</button>
+        </div>
+    );
 };
 
 const Game = ({ onStartGame, onLoadGame }) => {
     const navigate = useNavigate();
-    const [saveInfo, setSaveInfo] = useState(null);
+    // Solo las que se quedaron a medias; las terminadas están en Estadísticas
+    const [saves, setSaves] = useState([]);
     const [loadingSave, setLoadingSave] = useState(true);
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
-        fetch(`${SERVER_IP}/save-info`)
+        fetch(`${SERVER_IP}/saved-games`)
             .then(res => res.json())
-            .then(data => { if (!cancelled) setSaveInfo(data); })
-            .catch(() => { if (!cancelled) setSaveInfo({ exists: false }); })
+            .then(data => { if (!cancelled) setSaves(data.games.filter(g => !g.ended)); })
+            .catch(() => {})   // sin lista se puede empezar una nueva igual
             .finally(() => { if (!cancelled) setLoadingSave(false); });
         return () => { cancelled = true; };
     }, []);
@@ -48,16 +69,12 @@ const Game = ({ onStartGame, onLoadGame }) => {
         navigate('/selectGeneration');
     };
 
-    const handleLoadGame = async () => {
+    const handleLoadGame = async (id) => {
         if (busy) return;
         setBusy(true);
-        await onLoadGame();
-        navigate('/game');
+        if (await onLoadGame(id)) navigate('/game');
+        else setBusy(false);
     };
-
-    const hasSave = saveInfo && saveInfo.exists;
-    const region = hasSave ? getGeneration(saveInfo.generation) : null;
-    const savedAt = hasSave ? formatDate(saveInfo.savedAt) : null;
 
     return (
         <div className='start-screen' style={{ backgroundImage: `url(${startArt})` }}>
@@ -75,45 +92,23 @@ const Game = ({ onStartGame, onLoadGame }) => {
                         <span>Nueva partida</span>
                     </button>
 
-                    {(loadingSave || hasSave) && (
+                    {(loadingSave || saves.length > 0) && (
                         <div className='start-panel__divider'><span>o continúa</span></div>
                     )}
 
                     {loadingSave && (
-                        <div className='start-save start-save--empty'>Buscando partida guardada…</div>
+                        <div className='start-save start-save--empty'>Buscando partidas guardadas…</div>
                     )}
 
-                    {!loadingSave && hasSave && (
-                        <div
-                            className='start-save'
-                            style={{ '--save-color': region.color, '--save-tint': region.tint }}
-                            onClick={handleLoadGame}
-                        >
-                            <div
-                                className='start-save__map'
-                                style={region.map ? { backgroundImage: `url(${region.map})` } : {}}
-                            />
-                            <div className='start-save__info'>
-                                <div className='start-save__title'>Cargar partida</div>
-                                <div className='start-save__meta'>
-                                    <span>{region.region}</span>
-                                    <span>{saveInfo.players.length} jugadores</span>
-                                    <span>Ronda {saveInfo.round}</span>
-                                    <span>{formatTime(saveInfo.timePlayed)}</span>
-                                </div>
-                                <div className='start-save__players'>
-                                    {saveInfo.players.map(p => (
-                                        <span key={p.id} className='start-save__player'>
-                                            {p.name}
-                                            <b>{p.badges}</b>
-                                        </span>
-                                    ))}
-                                </div>
-                                {savedAt && <div className='start-save__date'>Guardada el {savedAt}</div>}
-                            </div>
-                            <button className='start-save__open' disabled={busy}>Abrir</button>
+                    {saves.length > 0 && (
+                        <div className='start-saves'>
+                            {saves.map(save => (
+                                <SavedGame key={save.id} save={save} busy={busy} onOpen={() => handleLoadGame(save.id)} />
+                            ))}
                         </div>
                     )}
+
+                    <button className='start-stats' onClick={() => navigate('/stats')}>Estadísticas</button>
                 </div>
             </div>
         </div>

@@ -8,6 +8,7 @@ import { getFieldMove } from "../battleRules";
 import { arenaStyle } from "../data/arenas";
 import { typeColor } from "../pokemonTypes";
 import SERVER_IP from "../config.js";
+import { displayName } from '../moteName';
 
 const LEADER_PREFIXES = ['gym', 'Riv'];
 
@@ -34,7 +35,7 @@ const MirrorFighter = ({ pkm, side, trainerName, generation }) => {
 
     return (
         <>
-            <div className={mine ? 'mirror-player-name' : 'mirror-rival-name'}>{trainerName}</div>
+            <div className={mine ? `mirror-player-name ${trainerName.length > 9 ? 'mirror-player-name--long' : ''}` : 'mirror-rival-name'}>{trainerName}</div>
 
             <div className={`${mine ? 'mirror-mypkm-img' : 'mirror-rivalpkm-img'}`
                     + `${pkm.teraActive ? ' tera-img' : ''}`
@@ -156,7 +157,7 @@ const StadiumMirrorModal = ({ game }) => {
                           style={arenaStyle(rivalPkm.pokedex, game.generation)}>
                         <div className="mirror-mypkm-main">
                             <MirrorFighter pkm={playerPkm} side="mine"
-                                           trainerName={player?.name} generation={game.generation} />
+                                           trainerName={displayName(player)} generation={game.generation} />
                            <div className='MyPokemon_attacks' >
                             <div className='MyAttack1'  > <Attack attack={playerPkm.attack1} bonus ={game.myBonusAtk1} /> </div>
                             {playerPkm.attack2.name !== 'NONE' && <div className='MyAttack2'  >  <Attack attack={playerPkm.attack2} bonus ={game.myBonusAtk2} /> </div>}
@@ -168,7 +169,7 @@ const StadiumMirrorModal = ({ game }) => {
 
                         <div className="mirror-rivalpkm-main">
                             <MirrorFighter pkm={rivalPkm} side="theirs"
-                                           trainerName={rival?.name} generation={game.generation} />
+                                           trainerName={displayName(rival)} generation={game.generation} />
                            <div className='RivalPokemon_attacks' >
                             <div className='RivalAttack1'  ><Attack attack={rivalPkm.attack1} bonus ={game.rivalBonusAtk1} /></div>
                             {rivalPkm.attack2.name !== 'NONE' && <div className='RivalAttack2' ><Attack attack={rivalPkm.attack2} bonus ={game.rivalBonusAtk2} /></div>}
@@ -187,7 +188,7 @@ const StadiumMirrorModal = ({ game }) => {
 
                             <div className="mirror-mypkm-main">
                             <MirrorFighter pkm={playerPkm} side="mine"
-                                           trainerName={player?.name} generation={game.generation} />
+                                           trainerName={displayName(player)} generation={game.generation} />
                             {game.myPlayerDiceRows?.length > 0 && (
                                 <div className="mirror-dice-row">
                                     {game.myPlayerDiceRows.map((val, idx) => (
@@ -204,7 +205,7 @@ const StadiumMirrorModal = ({ game }) => {
 
                         <div className="mirror-rivalpkm-main">
                             <MirrorFighter pkm={rivalPkm} side="theirs"
-                                           trainerName={rival?.name} generation={game.generation} />
+                                           trainerName={displayName(rival)} generation={game.generation} />
                             {game.myRivalDiceRows?.length > 0 && (
                                 <div className="mirror-dice-row">
                                     {game.myRivalDiceRows.map((val, idx) => (
@@ -269,8 +270,8 @@ const StadiumMirrorModal = ({ game }) => {
                     las dos y así no hay que repetirlo en cada una */}
                 {inBattle && (
                     <MirrorFieldHUD fieldMoves={game.fieldMoves}
-                                    playerName={player?.name}
-                                    rivalName={rival?.name} />
+                                    playerName={displayName(player)}
+                                    rivalName={displayName(rival)} />
                 )}
 
             </div>

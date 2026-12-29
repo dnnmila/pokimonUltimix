@@ -3,6 +3,10 @@ class Player {
     constructor(id,name,turn) {
         this.id = id;
         this.name = name;
+        // Apodo para esta partida, solo visual (ver frontend/src/moteName.js). El
+        // nombre de arriba no se toca: de él dependen la foto, los historiales y
+        // las estadísticas entre partidas.
+        this.mote = '';
         this.turn = turn;
         this.pokemons = [];
         this.megas = [];
@@ -69,8 +73,7 @@ class Player {
         this.hasMoved = false;
         this.foughtThisTurn = false;
         // POKEDEX que ya intentó capturar en este turno: hay un solo tiro por
-        // Pokémon, salvo que use la carta de repetir. Los tres se limpian en
-        // Game.nextTurn.
+        // Pokémon. Los tres se limpian en Game.nextTurn.
         this.captureTried = [];
 
 
@@ -350,6 +353,7 @@ class Player {
         this.captureTried = [];
     }
 
+    // Avanzar es una vez por turno, se tire el dado o se vuele
     canRollMove() {
         return !this.hasMoved && !this.foughtThisTurn;
     }

@@ -642,7 +642,7 @@ const Stadium = ({game, player, rival, onHandleBattlePokemon, onHandleBattleAtta
             
             {player && myPokemonSelected === 'false'  && (
             <div className="player-stadium-main anim-slide-left">
-                <div className="player-name">{player.name}</div>
+                <div className="player-name">{displayName(player)}</div>
                 <div className="player_team">
                 {(player.pokemons || []).map((pokemon) => (
                     <PokemonBattleListed key = {player.name + pokemon.id} pokemon={pokemon}  SelectPokemon={handleSelectMyPokemon} generation={generation}/>

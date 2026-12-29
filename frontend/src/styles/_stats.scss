@@ -1,0 +1,158 @@
+// Estadísticas (/stats). El fondo, los títulos, los filtros y la tabla de dados
+// son los de /progress; aquí solo va lo propio.
+.stats-page {
+    position: relative;
+    box-sizing: border-box;
+    color: #fff;
+    font-family: 'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif;
+
+    --pt-filter-color: #f0d080;
+
+    button {
+        font-family: inherit;
+        cursor: pointer;
+    }
+}
+
+.stats-back,
+.stats-game button,
+.stats-period button {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 0.95rem;
+    padding: 0.55rem 0.9rem;
+}
+
+.stats-back { align-self: flex-start; }
+
+.stats-warning {
+    max-width: 1200px;
+    padding: 0.8rem 1.1rem;
+    border: 1px solid #f59e0b;
+    border-radius: 12px;
+    background: rgba(245, 158, 11, 0.15);
+    line-height: 1.4;
+}
+
+.stats-period {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    font-size: 1.3rem;
+
+    span { min-width: 12rem; text-align: center; }
+    span::first-letter { text-transform: uppercase; }
+    span { display: inline-block; }
+    button { width: 44px; height: 44px; padding: 0; font-size: 1.4rem; }
+}
+
+.stats-tiles,
+.stats-awards {
+    display: grid;
+    width: 100%;
+    max-width: 1200px;
+    gap: 0.8rem;
+
+    > div {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        padding: 0.8rem 1rem;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.04);
+        color: rgba(255, 255, 255, 0.65);
+        font-size: 0.9rem;
+    }
+
+    b { color: #fff; font-size: 1.5rem; overflow-wrap: anywhere; }
+}
+
+.stats-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+
+.stats-awards {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+
+    b { color: #f0d080; font-size: 1.2rem; }
+}
+
+.stats-table {
+    width: 100%;
+    max-width: 1200px;
+    overflow-x: auto;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    background: #1c1c31;
+
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 0.6rem 0.7rem; text-align: center; }
+    thead th { color: rgba(255, 255, 255, 0.65); font-size: 0.85rem; font-weight: normal; vertical-align: bottom; }
+    tbody tr { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+
+    // El nombre se queda a la vista al desplazar la tabla en el celular
+    th:first-child {
+        position: sticky;
+        left: 0;
+        background: #1c1c31;
+        text-align: left;
+        white-space: nowrap;
+    }
+}
+
+.stats-avatar {
+    display: inline-block;
+    width: 34px;
+    height: 34px;
+    margin-right: 0.5rem;
+    border-radius: 50%;
+    background-size: cover;
+    background-position: center top;
+    vertical-align: middle;
+}
+
+.stats-note {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.stats-games {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    width: 100%;
+    max-width: 1200px;
+}
+
+.stats-game {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+
+    .is-danger { border-color: #f87171; color: #fca5a5; }
+}
+
+.stats-game-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 0.9rem;
+
+    b { color: #fff; font-size: 1.1rem; }
+}
+
+.stats-game-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}

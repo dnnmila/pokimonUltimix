@@ -18,6 +18,7 @@ import tradeIcon from '../images/changePoke.png';
 // pokecoins.png y no PokéCoin.png: el nombre acentuado está en disco como NFD
 // y el import quedaría en NFC, que solo resuelve por suerte en macOS
 import coinImg from '../images/pokecoins.png';
+import { displayName, nameTitle, playerNick } from '../moteName';
 
 
 const getBadgeImg = (gen, num) => {
@@ -36,13 +37,23 @@ const getPokedexImg = (pokedex) => {
     try { return require(`../images/POKEMON/${pokedex}.png`); } catch { return null; }
 };
 
-const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextTurn,onPrevTurn,onNextView,onPrevView, onAddPokemon,onEvolvePokemon, onDeletePokemon ,onUpdateCoins ,increaseLevel ,badgeWon,badgeLost, onAttach,onChangeState, onChangeStatus,onDecreaseStatusCounter,wildBattle,playerBattle,LeaderBattle,attachTM,attachMega,attachTera,attachEquip,attachLegendary,toggleDynamax,onApprovePurchase,onDenyPurchase,onMasterPurchase,onSetStoreDiscount,onTradePokemon,onPauseGame,onSetFieldMove}) => {
+const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextTurn,onPrevTurn,onNextView,onPrevView, onAddPokemon,onEvolvePokemon, onDeletePokemon ,onUpdateCoins ,increaseLevel ,badgeWon,badgeLost, onAttach,onChangeState, onChangeStatus,onDecreaseStatusCounter,wildBattle,playerBattle,LeaderBattle,attachTM,attachMega,attachTera,attachEquip,attachLegendary,toggleDynamax,onApprovePurchase,onDenyPurchase,onMasterPurchase,onSetStoreDiscount,onTradePokemon,onPauseGame,onSaveGame,onSetFieldMove}) => {
 
     // El buscador ya devuelve el POKEDEX resuelto (se escriba el nombre o el número)
     const handleButtonWildPokemon = (pokedex) => {
         wildBattle(pokedex);
     };
 
+
+    // Botón de guardar: null | 'saving' | 'ok' | 'error'. El resultado se enseña
+    // un momento en el propio botón.
+    const [saveState, setSaveState] = useState(null);
+    const handleSaveGame = async () => {
+        if (saveState === 'saving') return;
+        setSaveState('saving');
+        setSaveState(await onSaveGame() ? 'ok' : 'error');
+        setTimeout(() => setSaveState(null), 2500);
+    };
 
     const [showModalCoins, setShowModalCoins] = useState(false);
     const [showModalStore, setShowModalStore] = useState(false);
@@ -222,7 +233,7 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
         const badgeNumber = `badge${num}`;
         if (currentPlayerView[badgeNumber] === false) {
             if (num === 10) {
-                const ok = window.confirm(`¿Confirmas que ${currentPlayerView.name} ganó el juego?`);
+                const ok = window.confirm(`¿Confirmas que ${nameTitle(currentPlayerView)} ganó el juego?`);
                 if (!ok) return;
             }
             badgeWon(currentPlayerView.id, num);
@@ -252,7 +263,7 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                     </div>
                     <div className='pv-trainer-meta'>
                         <div className='pv-trainer-name'>
-                            {currentPlayerView.name}
+                            {displayName(currentPlayerView)}
                             <span className='pv-trainer-rank'>#{currentPlayerView.position}</span>
                         </div>
                         <div className='pv-trainer-points'>{currentPlayerView.points} pts</div>
@@ -398,7 +409,7 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                                 <div className="trade-players-grid">
                                     {AllPlayers.filter(p => p.id !== currentPlayerView.id).map(p => (
                                         <div key={p.id} className="trade-player-card" onClick={() => setTradeTargetPlayer(p)}>
-                                            <div className="trade-player-name">{p.name}</div>
+                                            <div className="trade-player-name">{displayName(p)}</div>
                                             <div className="trade-player-count">{p.pokemons.length} Pokémon</div>
                                         </div>
                                     ))}
@@ -406,10 +417,10 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                             </>
                         ) : (
                             <>
-                                <div className="trade-modal-title">{currentPlayerView.name} ⇄ {tradeTargetPlayer.name}</div>
+                                <div className="trade-modal-title">{displayName(currentPlayerView)} ⇄ {displayName(tradeTargetPlayer)}</div>
                                 <div className="trade-teams">
                                     <div className="trade-team-col">
-                                        <div className="trade-team-label">{currentPlayerView.name}</div>
+                                        <div className="trade-team-label">{displayName(currentPlayerView)}</div>
                                         {currentPlayerView.pokemons.map(pkm => {
                                             const img = getPokedexImg(pkm.pokedex);
                                             return (
@@ -423,7 +434,7 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                                     </div>
                                     <div className="trade-divider">⇄</div>
                                     <div className="trade-team-col">
-                                        <div className="trade-team-label">{tradeTargetPlayer.name}</div>
+                                        <div className="trade-team-label">{displayName(tradeTargetPlayer)}</div>
                                         {tradeTargetPlayer.pokemons.map(pkm => {
                                             const img = getPokedexImg(pkm.pokedex);
                                             return (
@@ -483,7 +494,7 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                                 <span className="ph-filter-label">Jugador</span>
                                 <select value={historyPlayer} onChange={e => setHistoryPlayer(e.target.value)}>
                                     <option value="all">Todos</option>
-                                    {playerOptions.map(n => <option key={n} value={n}>{n}</option>)}
+                                    {playerOptions.map(n => <option key={n} value={n}>{playerNick(AllPlayers, n)}</option>)}
                                 </select>
                             </label>
                             {/* Las compras no traen origen: el desplegable se va
@@ -517,7 +528,7 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                                     {[...shownPurchases].reverse().map((entry, i) => (
                                         <div key={i} className="purchase-history-item">
                                             <span className="ph-round">R{entry.round}</span>
-                                            <span className="ph-player">{entry.playerName}</span>
+                                            <span className="ph-player">{playerNick(AllPlayers, entry.playerName)}</span>
                                             <span className="ph-item">{entry.item}</span>
                                             <span className={`ph-price${entry.kind === 'sell' ? ' ph-price--sell' : ''}`}>
                                                 {entry.kind === 'sell' ? '+' : '-'}${entry.price}
@@ -535,15 +546,15 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                             ) : (
                                 <div className="purchase-history-list">
                                     {[...shownStates].reverse().map((entry, i) => {
-                                        const sourceLabel = entry.source === 'manual-master' ? 'Manual (Master)' : entry.source === 'manual-player' ? `Manual (${entry.playerName})` : '';
+                                        const sourceLabel = entry.source === 'manual-master' ? 'Manual (Master)' : entry.source === 'manual-player' ? `Manual (${playerNick(AllPlayers, entry.playerName)})` : '';
                                         return (
                                             <div key={i} className="purchase-history-item">
                                                 <span className="ph-round">R{entry.round}</span>
-                                                <span className="ph-player">{entry.playerName}</span>
+                                                <span className="ph-player">{playerNick(AllPlayers, entry.playerName)}</span>
                                                 <span className="ph-item">{entry.pokemonName}</span>
                                                 <span className={`ph-state ph-state-${entry.newState?.toLowerCase()}`}>{entry.newState}</span>
                                                 {entry.rivalPokemonName && <span className="ph-rival-pkm">vs {entry.rivalPokemonName}</span>}
-                                                {entry.rivalName && <span className="ph-rival">{entry.rivalName}</span>}
+                                                {entry.rivalName && <span className="ph-rival">{playerNick(AllPlayers, entry.rivalName)}</span>}
                                                 {sourceLabel && <span className="ph-source">{sourceLabel}</span>}
                                             </div>
                                         );
@@ -561,15 +572,15 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                                         // El caramelo también se etiqueta: es la
                                         // tercera opción del filtro de origen y
                                         // sin cartel no se sabría cuál es cuál.
-                                        const sourceLabel = entry.source === 'manual-master' ? 'Manual (Master)' : entry.source === 'manual-player' ? `Manual (${entry.playerName})` : entry.source === 'rare-candy' ? 'Caramelo Raro' : '';
+                                        const sourceLabel = entry.source === 'manual-master' ? 'Manual (Master)' : entry.source === 'manual-player' ? `Manual (${playerNick(AllPlayers, entry.playerName)})` : entry.source === 'rare-candy' ? 'Caramelo Raro' : '';
                                         return (
                                             <div key={i} className="purchase-history-item">
                                                 <span className="ph-round">R{entry.round}</span>
-                                                <span className="ph-player">{entry.playerName}</span>
+                                                <span className="ph-player">{playerNick(AllPlayers, entry.playerName)}</span>
                                                 <span className="ph-item">{entry.pokemonName}</span>
                                                 <span className="ph-level-change">Lv.{entry.previousLevel}→{entry.newLevel}</span>
                                                 {entry.rivalPokemonName && <span className="ph-rival-pkm">vs {entry.rivalPokemonName}</span>}
-                                                {entry.rivalName && <span className="ph-rival">{entry.rivalName}</span>}
+                                                {entry.rivalName && <span className="ph-rival">{playerNick(AllPlayers, entry.rivalName)}</span>}
                                                 {sourceLabel && <span className="ph-source">{sourceLabel}</span>}
                                             </div>
                                         );
@@ -594,7 +605,7 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                         const isCandy = req.kind === 'rareCandy';
                         return (
                         <div key={req.id} className={`pending-purchase-item${isNext ? ' pending-purchase-item--next' : ''}`}>
-                            <span className="pending-purchase-player">{req.playerName}</span>
+                            <span className="pending-purchase-player">{playerNick(AllPlayers, req.playerName)}</span>
                             <span className="pending-purchase-item-name">{req.item}</span>
                             {isCandy ? (
                                 <span className="pending-purchase-price pending-purchase-price--level">
@@ -637,7 +648,7 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                             {i > 0 && <div className='pv-turn-link' />}
                             <div className={`pv-turn-chip${isTurn ? ' pv-turn-chip--active' : ''}`}>
                                 <span className='pv-turn-number'>{i + 1}</span>
-                                <span className='pv-turn-name'>{player.name}</span>
+                                <span className='pv-turn-name'>{displayName(player)}</span>
                                 {isTurn && <span className='pv-turn-flag'>Turno</span>}
                             </div>
                         </React.Fragment>
@@ -733,6 +744,12 @@ const Player = ({ game, currentPlayerTurn, currentPlayerView,AllPlayers, onNextT
                         {currentPlayerView.hours}h {currentPlayerView.minutes}m
                         <span className='pv-clock-sec'>{currentPlayerView.seconds}s</span>
                     </div>
+                    <button className={`pv-save ${saveState ? `pv-save--${saveState}` : ''}`}
+                            title='Guardar la partida'
+                            aria-label={saveState === 'ok' ? 'Partida guardada' : saveState === 'error' ? 'No se pudo guardar' : 'Guardar la partida'}
+                            disabled={saveState === 'saving'} onClick={handleSaveGame}>
+                        {saveState === 'ok' ? '✓' : saveState === 'error' ? '✕' : '💾'}
+                    </button>
                     <div className={`pv-pause PauseGameButton ${game?.paused ? 'PauseGameButton--paused' : ''}`}
                          title={game?.paused ? 'Reanudar' : 'Pausar'}
                          onClick={onPauseGame}>

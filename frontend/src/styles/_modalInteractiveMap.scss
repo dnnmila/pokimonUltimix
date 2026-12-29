@@ -1159,5 +1159,8 @@
     &:disabled { opacity: 0.5; cursor: default; }
 }
 
+// Volar es la alternativa al dado: otro color para que no se lean como lo mismo
+.imap-fly-btn { background: #7fc8f8; }
+
 // Hueco para que la barra del dado no tape las casillas del borde de abajo
 .imap-map-container.with-dice { padding-bottom: 170px; }

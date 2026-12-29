@@ -10,7 +10,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 
-import { getGame, initializeGame,updateGameAndNotify,getRivalrById,getPlayerById, saveGame, loadGame, getSaveInfo, setGameRivals } from "../gameInstance.js";
+import { getGame, initializeGame,updateGameAndNotify,getRivalrById,getPlayerById, saveGame, loadGame, getSaveInfo, getSavedGames, setGameRivals } from "../gameInstance.js";
+import { isPersistent, removeSave } from "../saveStore.js";
 import { getIo } from "../socketIo.js";
 import { MAX_EXTRA_LEVEL } from "./playerController.js";
 
@@ -138,9 +139,9 @@ export const nextTurn = async (req, res) => {
         game.nextTurn();
         game.calculatePoints();
         game.updatePlayerPositions();
-        if (game.currentTurn === 0) {
-            saveGame();
-        }
+        // Cada turno y no cada ronda: si el servidor se reinicia, se pierde como
+        // mucho el turno que se estaba jugando.
+        saveGame();
         updateGameAndNotify();
 
         res.status(200).json({ message: 'Turno avanzado' });
@@ -469,9 +470,42 @@ export const saveInfoController = async (req, res) => {
     }
 };
 
+// Todas las partidas, resumidas. Los filtros por mes o año los hace el navegador:
+// el servidor vive en otra zona horaria y movería de mes las de última hora.
+export const savedGames = async (req, res) => {
+    try {
+        res.status(200).json({ persistent: isPersistent(), currentId: getGame().id, games: getSavedGames() });
+    } catch (error) {
+        console.error('Error al leer las partidas guardadas:', error);
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Botón de guardar del máster
+export const saveGameController = async (req, res) => {
+    if (!getGame().players.length) return res.status(400).json({ message: 'No hay ninguna partida abierta' });
+    if (!saveGame()) return res.status(500).json({ message: 'No se pudo guardar la partida' });
+    res.status(200).json({ message: 'Partida guardada', savedAt: getGame().savedAt });
+};
+
+export const deleteGame = async (req, res) => {
+    try {
+        const { id } = req.body;
+        // La abierta se volvería a guardar sola al pasar el turno
+        if (id === getGame().id) {
+            return res.status(409).json({ message: 'Esa partida está abierta. Empieza o carga otra y ya la podrás borrar.' });
+        }
+        if (!removeSave(id)) return res.status(404).json({ message: 'Partida no encontrada' });
+        res.status(200).json({ message: 'Partida borrada' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Sin `id` se abre la última que se quedó a medias
 export const loadGameController = async (req, res) => {
     try {
-        const game = loadGame();
+        const game = loadGame(req.body?.id);
         const db = await openDb();
         await loadRivalsForGeneration(game.generation || 1, db);
         // Las partidas guardadas antes de que el Pokémon llevara su color lo
@@ -481,7 +515,7 @@ export const loadGameController = async (req, res) => {
         res.status(200).json({ message: 'Partida cargada correctamente', round: game.round });
     } catch (error) {
         console.error('Error al cargar la partida:', error);
-        res.status(500).json({ message: 'No se encontró ningún auto-guardado' });
+        res.status(500).json({ message: 'No se pudo abrir la partida guardada' });
     }
 };
 
@@ -542,6 +576,7 @@ export const simPlayerBattle = async (req, res) => {
         if (!rivalPlayer) return res.status(404).json({ message: 'Jugador rival no encontrado' });
 
         const simRival = new Rival('SimPlayer-' + rivalPlayerId, rivalPlayer.name);
+        simRival.mote = rivalPlayer.mote;
         simRival.pokemons = [...rivalPlayer.pokemons];
         simRival.megas = [...(rivalPlayer.megas || [])];
         simRival.gmaxes = [...(rivalPlayer.gmaxes || [])];
@@ -957,6 +992,7 @@ export const endGame = async (req, res) => {
         game.paused = true;
         game.pausedAt = null;
         game.players.forEach(p => { p.turnStartTime = null; });
+        saveGame();
         await updateGameAndNotify(game);
         res.status(200).json({ ended: true });
     } catch (error) {

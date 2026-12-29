@@ -1,6 +1,7 @@
 import React from 'react';
 import { FRONTIERS, FRONTIER_COINS } from '../../data/frontiers';
 import { tokenColorLabel } from '../../data/tokenColors';
+import { displayName } from '../../moteName';
 
 // Battle Frontier: las seis fronteras del tablero.
 //
@@ -23,7 +24,7 @@ const ModalFrontier = ({ show, onClose, player, onToggle, onChallenge, busy = fa
                 <button className="trade-modal-close" onClick={onClose}>✕</button>
                 <div className="frontier-modal-title">Battle Frontier</div>
                 <div className="frontier-modal-subtitle">
-                    {player.name} · {conquered} de {FRONTIERS.length} retadas
+                    {displayName(player)} · {conquered} de {FRONTIERS.length} retadas
                 </div>
 
                 <div className="frontier-modal-note">
