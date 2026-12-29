@@ -85,9 +85,21 @@ export const addPlayer = async (req, res) => {
 
 export const nextTurn = async (req, res) => {
     try {
-        const { playerButton } = req.body || {};
+        const { playerButton, turnId } = req.body || {};
         const game = getGame();
 
+        // Los equipos que vienen de una partida en marcha pueden no tener el
+        // color puesto todavía. Es una comprobación en memoria y solo abre la
+        // DB la primera vez que encuentra algo (ver backfillTokenColors), así
+        // que aquí sale gratis y ahorra tener que recargar la partida.
+        //
+        // Va antes que nada: es la única espera, y entre comprobar el turno y
+        // cambiarlo no se puede colar otra petición.
+        await backfillTokenColors(game);
+
+        if (game.isStaleTurn(turnId)) {
+            return res.status(200).json({ message: 'Ese turno ya pasó' });
+        }
         if (playerButton && playerButton !== 'master') {
             const playerIndex = parseInt(playerButton.replace('player', ''), 10) - 1;
             if (playerIndex !== game.currentTurn) {
@@ -117,12 +129,6 @@ export const nextTurn = async (req, res) => {
                 }
             }
         }
-
-        // Los equipos que vienen de una partida en marcha pueden no tener el
-        // color puesto todavía. Es una comprobación en memoria y solo abre la
-        // DB la primera vez que encuentra algo (ver backfillTokenColors), así
-        // que aquí sale gratis y ahorra tener que recargar la partida.
-        await backfillTokenColors(game);
 
         // Reto de medalla que se queda abierto al acabar el turno: es una
         // derrota. Este es el caso que se perdía siempre —al ver en el dado
@@ -154,6 +160,9 @@ export const nextTurn = async (req, res) => {
 export const prevTurn = async (req, res) => {
     try {
         const game = getGame();
+        if (game.isStaleTurn(req.body?.turnId)) {
+            return res.status(200).json({ message: 'Ese turno ya pasó' });
+        }
         game.previousTurn();
         game.calculatePoints(); 
         game.updatePlayerPositions(); 

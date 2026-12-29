@@ -501,9 +501,16 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             turnAlertTimer.current = setTimeout(() => {
                 if (turnAudio.current) turnAudio.current.play().catch(console.warn);
             }, 5000);
+        } else {
+            // El turno se fue sin contestar al aviso (el máster lo movió): ya no
+            // toca, así que se quita junto con su música
+            stopTurnAlert();
+            setShowTurnModal(false);
         }
         return () => clearTimeout(turnAlertTimer.current);
-    }, [game.currentTurn]);
+        // `isMyTurn` y no `game.currentTurn`: antes de llegar la partida ese vale 0,
+        // así que al primer jugador no le cambiaba y se quedaba sin aviso
+    }, [isMyTurn]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Único punto que borra el salvaje encontrado. Se declara aquí arriba —antes
     // del `return` de "jugador no encontrado"— porque lo usa el efecto de turno.
@@ -1779,7 +1786,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     const runNextTurn = () => {
         // La música es de este turno: no sigue sonando sobre el del siguiente
         stopMusic();
-        onNextTurn();
+        onNextTurn(playerId);
     };
 
     // Salir con un reto abierto es rendirse, así que se avisa antes y con el

@@ -8,6 +8,9 @@ class Game {
         this.rivals = [];
         this.time = 0;
         this.currentTurn = 0;
+        // Cambia cada vez que el turno se mueve, adelante o atrás. Las pantallas
+        // lo devuelven al pedir un cambio de turno; ver isStaleTurn.
+        this.turnId = 0;
         this.currentView = 0;
         this.battleOn = false;
         this.CurrentRival ={};
@@ -446,7 +449,15 @@ class Game {
         return (this.paused && this.pausedAt) ? this.pausedAt : Date.now();
     }
 
+    // Si la petición salió de una pantalla que veía otro turno. Pasa sin
+    // internet: los toques repetidos llegan todos juntos al volver la conexión, y
+    // solo el primero es un cambio de turno de verdad.
+    isStaleTurn(turnId) {
+        return turnId !== undefined && turnId !== this.turnId;
+    }
+
     nextTurn() {
+        this.turnId += 1;
         // Antes de cambiar de jugador: los dados son de quien sale
         this.countBattleDice();
 
@@ -520,6 +531,7 @@ class Game {
     }
 
     previousTurn() {
+        this.turnId += 1;
         this.countBattleDice();
         const now = this.turnClock();
 
