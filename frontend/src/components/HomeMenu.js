@@ -36,6 +36,10 @@ const HomeMenu = () => {
                     <div className="home-menu-card-icon" style={{ backgroundImage: `url(${iconPlayers})` }} />
                     <span>Marcador</span>
                 </div>
+                <div className="home-menu-card" onClick={() => navigate('/map')}>
+                    <div className="home-menu-card-icon home-menu-card-icon--emoji">🗺️</div>
+                    <span>Mapa</span>
+                </div>
                 <div className="home-menu-card" onClick={() => navigate('/game')}>
                     <div className="home-menu-card-icon" style={{ backgroundImage: `url(${iconControl})` }} />
                     <span>Control</span>

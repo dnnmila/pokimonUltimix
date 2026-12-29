@@ -1584,6 +1584,28 @@ export const updateMapPosition = async (req, res) => {
     }
 };
 
+// Lo que salió y a dónde se puede ir, mientras el jugador elige casilla. Solo es
+// para anunciarlo en /map: ni cuenta la tirada ni gasta el avance (ver rollMove).
+// Sin dado ni vuelo se quita el anuncio.
+export const movePreview = async (req, res) => {
+    try {
+        const { playerId, die, flying, options } = req.body;
+        const game = getGame();
+        const player = getPlayerById(playerId);
+        // Un aviso que llega tarde no debe tapar el avance ya hecho
+        if (!player || game.players[game.currentTurn]?.id !== playerId || !player.canRollMove()) {
+            return res.status(409).json({ message: 'Ya no se puede avanzar' });
+        }
+        game.movePreview = (die || flying)
+            ? { playerId, die: die || null, flying: Boolean(flying), options: options || [] }
+            : null;
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Avance anunciado' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 // Tirada de avance: suma la cara al conteo del jugador y mueve su ficha. Las dos
 // cosas van juntas para que no quede una tirada contada sin moverse, ni al revés.
 // `nodeId` null = no había a dónde ir: la tirada cuenta y la ficha se queda.
@@ -1607,6 +1629,7 @@ export const rollMove = async (req, res) => {
         player.countDie('move', die);
         player.hasMoved = true;
         if (nodeId) player.mapNodeId = nodeId;
+        game.movePreview = null;
         updateGameAndNotify();
 
         res.status(200).json({ message: 'Avance registrado', mapNodeId: player.mapNodeId });
@@ -1634,6 +1657,7 @@ export const flyMove = async (req, res) => {
 
         player.hasMoved = true;
         player.mapNodeId = nodeId;
+        game.movePreview = null;
         updateGameAndNotify();
         res.status(200).json({ message: 'Vuelo registrado', mapNodeId: player.mapNodeId });
     } catch (error) {

@@ -43,6 +43,7 @@ import ModalRulesCard from "./modals/ModalRulesCard";
 import ModalHelp from "./modals/ModalHelp";
 import ModalMegaBattle from "./modals/ModalMegaBattle";
 import ModalInteractiveMap from "./modals/ModalInteractiveMap";
+import { hasAbility } from "../boardMoves";
 import ModalCaptureRoll from "./modals/ModalCaptureRoll";
 import DiceHistogram, { DICE_KINDS, TOTAL_KIND, maxFaceCount, totalRolls } from "./DiceHistogram";
 import { rollTMs, tmPowerFor, TMS_BY_ID } from "../data/tms";
@@ -144,7 +145,7 @@ const battleForm = (pkm) => {
     };
 };
 
-const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onCaptureRoll }) => {
+const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onMovePreview, onCaptureRoll }) => {
     const { playerId } = useParams();
 
     // El audio del reproductor vive fuera de React para que la música no se
@@ -410,14 +411,9 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     // Dado de avance: uno por turno, y no después de pelear (ver Player.canRollMove)
     const canRollMove = isMyTurn && MAP_GENERATIONS.includes(game.generation || 1)
         && !player?.hasMoved && !player?.foughtThisTurn;
-    // Surf abre las casillas de agua: hace falta la medalla 6 o una superior Y
-    // llevar en el equipo un Pokémon que lo tenga.
-    const teamHas = (ability) => (player?.pokemons || []).some(pkm =>
-        pokemonList.find(p => p.pokedex === pkm.pokedex)?.abilities?.includes(ability));
-    const hasSurf = [6, 7, 8].some(n => player?.[`badge${n}`]) && teamHas('Surf');
-    // Volar: ir a cualquier ciudad en vez de tirar el dado. Medalla 3 o superior Y
-    // un Pokémon con Fly.
-    const hasFly = [3, 4, 5, 6, 7, 8].some(n => player?.[`badge${n}`]) && teamHas('Fly');
+    // Surf abre las casillas de agua; Fly deja ir a cualquier ciudad en vez de tirar
+    const hasSurf = hasAbility(player, pokemonList, 'Surf');
+    const hasFly = hasAbility(player, pokemonList, 'Fly');
     const rollLabel = hasFly ? '🎲 Tirar dado o volar 🕊️' : '🎲 Tirar dado';
 
     // Una sola condición para las dos pantallas: la usan tanto el bloque del
@@ -2815,6 +2811,8 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 surf={hasSurf}
                 fly={hasFly}
                 onFly={(nodeId) => onFlyMove(playerId, nodeId)}
+                preview={game.movePreview}
+                onPreview={(move) => onMovePreview(playerId, move)}
             />
             <ModalTMCatalog show={showTMCatalog} onClose={() => setShowTMCatalog(false)} />
             <ModalEvents
