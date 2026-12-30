@@ -330,7 +330,7 @@ export const scanBattle = async (req, res) => {
                 const simRival = new Rival('SimRival-' + currentPlayer.id + '-' + Date.now(), 'Wild Pokemon');
                 simRival.addPokemon(pokemon);
                 currentPlayer.setSimRival(simRival);
-                game.revealMapToken(currentPlayer, pokemon.pokedex);
+                revealMapToken(currentPlayer, pokemon.pokedex);
                 console.log('SimRival (master) asignado a ' + currentPlayer.name + ': ' + pokemon.name);
             }
         } else {
@@ -351,7 +351,7 @@ export const scanBattle = async (req, res) => {
                 const simRival = new Rival('SimRival-' + player.id + '-' + Date.now(), 'Wild Pokemon');
                 simRival.addPokemon(pokemon);
                 player.setSimRival(simRival);
-                game.revealMapToken(player, pokemon.pokedex);
+                revealMapToken(player, pokemon.pokedex);
                 console.log('SimRival asignado a ' + player.name + ': ' + pokemon.name);
             }
         }
@@ -569,7 +569,7 @@ export const simWildBattle = async (req, res) => {
         const simRival = new Rival('SimRival-' + playerId, 'Wild Pokemon');
         simRival.addPokemon(pokemon);
         player.setSimRival(simRival);
-        getGame().revealMapToken(player, pokemon.pokedex);
+        revealMapToken(player, pokemon.pokedex);
 
         updateGameAndNotify();
         res.status(200).json({ message: 'SimRival salvaje asignado al jugador ' + playerId });
@@ -2542,6 +2542,29 @@ export const getBoardNodes = async (req, res) => {
     } catch (error) {
         console.error('Error al leer el tablero:', error);
         res.status(200).json({ nodes: [], edges: [] });
+    }
+};
+
+// Solo en casillas de captura: el salvaje de una carta de evento no se queda en la
+// casilla del evento.
+const revealMapToken = (player, pokedex) => {
+    const game = getGame();
+    const { nodes } = readMapData('boardNodes', game.generation, { nodes: [] });
+    if (nodes.some(n => n.id === player.mapNodeId && n.type === 'catch')) game.revealMapToken(player, pokedex);
+};
+
+// Salvaje al que se reta sin pelear: capturarlo directo o huir de él. Los que se
+// pelean o se escanean ya dan la vuelta a su token al montarse el combate.
+export const revealToken = async (req, res) => {
+    try {
+        const { playerId, pokedex } = req.body;
+        const player = getPlayerById(playerId);
+        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
+        revealMapToken(player, pokedex);
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Token a la vista' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
     }
 };
 

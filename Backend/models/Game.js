@@ -321,7 +321,7 @@ class Game {
 
     // Retar a un salvaje da la vuelta al token de la casilla donde está el
     // jugador. Solo cuenta el que tiene el turno: fuera de él se pelea de
-    // práctica. No se mira si la casilla es de captura: solo esas pintan token.
+    // práctica.
     revealMapToken(player, pokedex) {
         if (!pokedex || !player?.mapNodeId || this.players[this.currentTurn] !== player) return;
         this.mapTokens[player.mapNodeId] = pokedex;

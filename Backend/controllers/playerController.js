@@ -1612,21 +1612,6 @@ export const movePreview = async (req, res) => {
     }
 };
 
-// Salvaje al que se reta sin pelear: capturarlo directo o huir de él. Los que se
-// pelean o se escanean ya dan la vuelta a su token al montarse el combate.
-export const revealToken = async (req, res) => {
-    try {
-        const { playerId, pokedex } = req.body;
-        const player = getPlayerById(playerId);
-        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
-        getGame().revealMapToken(player, pokedex);
-        updateGameAndNotify();
-        res.status(200).json({ message: 'Token a la vista' });
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};
-
 // Tirada de avance: suma la cara al conteo del jugador y mueve su ficha. Las dos
 // cosas van juntas para que no quede una tirada contada sin moverse, ni al revés.
 // `nodeId` null = no había a dónde ir: la tirada cuenta y la ficha se queda.
