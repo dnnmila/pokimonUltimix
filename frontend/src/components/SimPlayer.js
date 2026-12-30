@@ -1082,15 +1082,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                     console.error('Error al abrir el reto de medalla:', e);
                 }
             }
-            // Retar a un líder en oficial significa estar en su ciudad, así que
-            // la ficha del mapa se coloca sola en ese gimnasio. Se mueve sin
-            // preguntar: una confirmación en mitad del combate estorba, y si el
-            // sitio no era ese la ficha se arrastra a mano desde el mapa.
-            // Solo donde hay tablero y solo con los ocho gimnasios: el Alto
-            // Mando y el Campeón no tienen casilla propia.
-            if (badgeNum <= 8 && MAP_GENERATIONS.includes(generation)) {
-                onMovePlayerMap?.(playerId, `gym-${badgeNum}`);
-            }
+            // La ficha del mapa no se toca: se mueve con el dado, volando o a mano
         }
         await runCurtain(async () => {
             await onSimLeaderBattle(playerId, leader.leaderKey, leader.uid1, leader.uid2);
