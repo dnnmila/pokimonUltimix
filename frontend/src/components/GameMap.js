@@ -6,6 +6,7 @@ import { getGeneration } from '../data/generations';
 import { displayName } from '../moteName';
 import { buildAdjacency, hasAbility, lockReason, shortestPath } from '../boardMoves';
 import { MAPS, PLAYER_COLORS, ringOffset } from './modals/ModalInteractiveMap';
+import WildToken from './WildToken';
 import '../styles/_gameMap.scss';
 
 // Mapa de la partida para una pantalla común (/map): dónde está cada quien, el
@@ -184,6 +185,11 @@ const GameMap = ({ game, onMovePlayer }) => {
         <div className="gmap">
             <div className="gmap-board" ref={boardRef}>
                 <img src={MAPS[generation]} alt={`Mapa de ${getGeneration(generation).region}`} draggable={false} />
+
+                {nodes.filter(n => n.type === 'catch').map(n => (
+                    <WildToken key={n.id} node={n} pokedex={game.mapTokens?.[n.id]}
+                               active={Boolean(game.mapTokens?.[n.id]) && n === turnNode} />
+                ))}
 
                 {/* Las casillas solo hacen falta para apuntar */}
                 {drag?.moved && nodes.map(n => (

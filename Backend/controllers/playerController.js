@@ -25,6 +25,7 @@ function recordCatch(player, pokemon) {
         pokedex: pokemon.pokedex,
         pokemonName: pokemon.name,
     });
+    game.replaceMapToken(player, pokemon.pokedex);
 }
 
 // Función para abrir la base de datos
@@ -731,6 +732,11 @@ export const increaseLevel  = async (req, res) => {
                 rivalPokemonName: rivalPokemonName || null,
                 source: source || null
             });
+            // Contra un salvaje el nivel se cobra en vez de la captura, y el
+            // token sale del tablero igual
+            if (source === 'sim-battle' && player.simRival?.id.startsWith('SimRival-')) {
+                game.replaceMapToken(player, player.simRival.pokemons[0]?.pokedex);
+            }
         }
 
         console.log('Pokemon actualizado ');

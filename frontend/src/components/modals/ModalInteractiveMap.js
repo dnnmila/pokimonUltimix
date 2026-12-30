@@ -3,6 +3,7 @@ import SERVER_IP from '../../config';
 import { getLeaderArt } from '../../data/leaders';
 import { getTrainerAvatar } from '../../data/trainers';
 import { TOTAL_BADGES, buildAdjacency, findReachable, gateThreshold, lockReason as nodeLock, shortestPath } from '../../boardMoves';
+import WildToken from '../WildToken';
 import '../../styles/_modalInteractiveMap.scss';
 
 import mapGen1 from '../../images/maps/gen1.jpg';
@@ -82,7 +83,7 @@ export const ringOffset = (i, n) => {
     return { dx: Math.cos(angle) * RING_RADIUS, dy: Math.sin(angle) * RING_RADIUS };
 };
 
-const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, fly = false, canRoll = false, onRollMove, onFly, preview = null, onPreview }) => {
+const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, fly = false, canRoll = false, onRollMove, onFly, preview = null, onPreview, tokens = {}, myTurn = false }) => {
     const [gyms, setGyms]           = useState([]);
     const [board, setBoard]         = useState({ nodes: [], edges: [] });
     const [active, setActive]       = useState(null);   // líder abierto en el popup
@@ -436,6 +437,13 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                     <div className={`imap-map-container ${canRoll ? 'with-dice' : ''}`} onClick={() => setActive(null)}>
                         <div className="imap-img-wrapper" ref={wrapperRef}>
                             <img src={MAPS[generation]} alt={`Mapa Gen ${generation}`} className="imap-img" draggable={false} onLoad={centerToken} />
+
+                            {/* El de la casilla propia sale en grande una vez gastado
+                                el avance: antes taparía a dónde se puede ir */}
+                            {board.nodes.filter(n => n.type === 'catch').map(n => (
+                                <WildToken key={n.id} node={n} pokedex={tokens[n.id]}
+                                           active={Boolean(tokens[n.id]) && myTurn && !canRoll && n.id === posId} />
+                            ))}
 
                             {/* Trazo de la ruta mínima. viewBox 0-100 + preserveAspectRatio
                                 none hace que los % de los nodos sean las coordenadas. */}

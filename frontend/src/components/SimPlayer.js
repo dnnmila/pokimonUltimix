@@ -145,7 +145,7 @@ const battleForm = (pkm) => {
     };
 };
 
-const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onMovePreview, onCaptureRoll }) => {
+const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onMovePreview, onCaptureRoll, onRevealToken }) => {
     const { playerId } = useParams();
 
     // El audio del reproductor vive fuera de React para que la música no se
@@ -510,7 +510,11 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
 
     // Único punto que borra el salvaje encontrado. Se declara aquí arriba —antes
     // del `return` de "jugador no encontrado"— porque lo usa el efecto de turno.
+    // `wildAsked` es el último pedido: lo que conteste el servidor de otro anterior ya
+    // no cuenta.
+    const wildAsked = useRef('');
     const clearWildFound = () => {
+        wildAsked.current = '';
         setCaptureFrom(null);
         setWildFoundId('');
         setWildPokemonId('');
@@ -770,6 +774,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         if (!scannedPokemon) return;
 
         const pokedex = scannedPokemon.pokedex;
+        wildAsked.current = pokedex;
         const img = getSafePkmImg(pokedex, generation);
         setWildPokemonId(pokedex);
         setWildFoundId(pokedex);
@@ -783,9 +788,36 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             body: JSON.stringify({ pokedexId: pokedex })
         })
             .then(r => r.json())
-            .then(data => { setWildChain(data); setShowWildModal(true); })
+            .then(data => {
+                if (wildAsked.current !== pokedex) return;
+                setWildChain(data);
+                setShowWildModal(true);
+            })
             .catch(() => setShowWildModal(false));
     }, [player?.simRival?.id]);
+
+    // El salvaje que sigue a la vista en la casilla se pone solo, al empezar el turno o
+    // al llegar a ella, para retarlo sin volver a buscarlo. Va después del escaneo: al
+    // recargar la página manda el de la casilla.
+    const tileWild = useRef({});
+    useEffect(() => {
+        if (!player || !isMyTurn) return;
+        const nodeId = player.mapNodeId;
+        const pokedex = game.mapTokens?.[nodeId];
+        const before = tileWild.current;
+        tileWild.current = { nodeId, pokedex };
+        if (pokedex) {
+            // Al caer en ella se abre su ficha, como al escanearlo. Al empezar el turno
+            // no: ahí primero se decide si tirar
+            const landed = player.hasMoved && before.nodeId && before.nodeId !== nodeId;
+            searchWildPokemon(pokedex).then(() => {
+                if (landed && wildAsked.current === pokedex) setShowWildModal(true);
+            });
+        } else if (before.pokedex && wildFoundId === before.pokedex) {
+            // Al irse a otra casilla el de antes se queda allí. Uno buscado a mano no se toca.
+            clearWildFound();
+        }
+    }, [isMyTurn, player?.mapNodeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── Espejo de eventos ───────────────────────────────────────────────────
     // Lo que cada modal de evento va enseñando se publica aquí para que la tabla
@@ -921,6 +953,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     const searchWildPokemon = async (rawId) => {
         const id = normalizeWildId(rawId);
         if (!id) return;
+        wildAsked.current = id;
         try {
             // Sin token no se cancela la búsqueda: la ficha sale igual y solo se
             // queda sin ilustración. Con getPkmImg a secas, un POKEDEX sin PNG
@@ -935,8 +968,9 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 body: JSON.stringify({ pokedexId: id })
             });
             const data = await res.json();
-            setWildChain(data);
+            if (wildAsked.current === id) setWildChain(data);
         } catch (e) {
+            if (wildAsked.current !== id) return;
             // Búsqueda fallida: se cae también el salvaje anterior, para no
             // dejar en pantalla una ficha que ya no corresponde a lo buscado.
             setWildFoundId('');
@@ -1291,7 +1325,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             else if (PkmRival_type.includes("POISON") || PkmRival_type.includes("GROUND") || PkmRival_type.includes("ROCK") || PkmRival_type.includes("GHOST") || PkmRival_type.includes("STEEL")) return -2;
             else return 0;
         } else if (Attack_type.includes("GROUND")) {
-            if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("ELECTRIC") || PkmRival_type.includes("POISON") || PkmRival_type.includes("ROCK") || PkmRival_type.includes("STEEL") || PkmRival_type.includes("ICE")) return 2;
+            if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("ELECTRIC") || PkmRival_type.includes("POISON") || PkmRival_type.includes("ROCK") || PkmRival_type.includes("STEEL")) return 2;
             else if (PkmRival_type.includes("GRASS") || PkmRival_type.includes("BUG") || PkmRival_type.includes("FLYING")) return -2;
             else return 0;
         } else if (Attack_type.includes("FLYING")) {
@@ -1304,7 +1338,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             else return 0;
         } else if (Attack_type.includes("BUG")) {
             if (PkmRival_type.includes("GRASS") || PkmRival_type.includes("PSYCHIC") || PkmRival_type.includes("DARK")) return 2;
-            else if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("FIGHTING") || PkmRival_type.includes("FLYING") || PkmRival_type.includes("GHOST") || PkmRival_type.includes("STEEL") || PkmRival_type.includes("FAIRY")) return -2;
+            else if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("FIGHTING") || PkmRival_type.includes("FLYING") || PkmRival_type.includes("GHOST") || PkmRival_type.includes("STEEL") || PkmRival_type.includes("POISON") || PkmRival_type.includes("FAIRY")) return -2;
             else return 0;
         } else if (Attack_type.includes("ROCK")) {
             if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("ICE") || PkmRival_type.includes("FLYING") || PkmRival_type.includes("BUG")) return 2;
@@ -1808,6 +1842,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         } catch (e) {
             console.error('Error al dar la moneda de huida:', e);
         }
+        await onRevealToken(playerId, wildFoundId);
         setShowWildModal(false);
         handleNextTurn();
     };
@@ -2812,6 +2847,8 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 fly={hasFly}
                 onFly={(nodeId) => onFlyMove(playerId, nodeId)}
                 preview={game.movePreview}
+                tokens={game.mapTokens}
+                myTurn={isMyTurn}
                 onPreview={(move) => onMovePreview(playerId, move)}
             />
             <ModalTMCatalog show={showTMCatalog} onClose={() => setShowTMCatalog(false)} />
@@ -4456,7 +4493,10 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                     catchValue={capture.catchValue}
                     discounts={capture.discounts}
                     used={(player.captureTried || []).includes(capture.pokedex)}
-                    onRoll={(die) => onCaptureRoll(playerId, die, capture.pokedex)}
+                    onRoll={async (die) => {
+                        if (capture.source === 'wild') await onRevealToken(playerId, capture.pokedex);
+                        return onCaptureRoll(playerId, die, capture.pokedex);
+                    }}
                     onResult={handleCaptureResult}
                     onClose={() => setCaptureFrom(null)}
                 />

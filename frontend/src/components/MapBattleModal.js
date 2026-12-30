@@ -20,7 +20,7 @@ const TYPE_TABLE = {
     GROUND:   { sup: ['FIRE','ELECTRIC','POISON','ROCK','STEEL'], inf: ['GRASS','BUG'],                                        zero: ['FLYING'] },
     FLYING:   { sup: ['GRASS','FIGHTING','BUG'],                  inf: ['ELECTRIC','ROCK','STEEL'] },
     PSYCHIC:  { sup: ['FIGHTING','POISON'],                       inf: ['PSYCHIC','STEEL','DARK'],                             zero: ['DARK'] },
-    BUG:      { sup: ['GRASS','PSYCHIC','DARK'],                  inf: ['FIRE','FIGHTING','FLYING','GHOST','STEEL','FAIRY'] },
+    BUG:      { sup: ['GRASS','PSYCHIC','DARK'],                  inf: ['FIRE','FIGHTING','FLYING','GHOST','STEEL','POISON','FAIRY'] },
     ROCK:     { sup: ['FIRE','ICE','FLYING','BUG'],               inf: ['FIGHTING','GROUND','STEEL'] },
     GHOST:    { sup: ['GHOST','PSYCHIC'],                         inf: ['DARK'],                                               zero: ['NORMAL'] },
     DRAGON:   { sup: ['DRAGON'],                                  inf: ['STEEL'],                                              zero: ['FAIRY'] },

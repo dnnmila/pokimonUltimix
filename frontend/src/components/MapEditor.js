@@ -212,8 +212,10 @@ const MapEditor = () => {
         setBoardSaved(false);
     };
 
+    // Lo que se elige a mano manda sobre la posición exacta (tokenX, tokenY)
     const handleUpdateTokenDir = (dir) => {
-        setBoardNodes(prev => prev.map(n => n.id === selNodeId ? { ...n, tokenDir: dir } : n));
+        setBoardNodes(prev => prev.map(({ tokenX, tokenY, ...n }) =>
+            n.id === selNodeId ? { ...n, tokenDir: dir } : { ...n, ...(tokenX && { tokenX, tokenY }) }));
         setBoardSaved(false);
     };
 

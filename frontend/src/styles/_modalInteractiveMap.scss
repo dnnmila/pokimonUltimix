@@ -66,6 +66,7 @@
 
 // Wrapper que abraza exactamente la imagen — los marcadores van aquí
 .imap-img-wrapper {
+    --mw: 1600px;
     position: relative;
     display: inline-block;
     line-height: 0;
@@ -74,7 +75,7 @@
 
 .imap-img {
     display: block;
-    width: 1600px;   // grande fija — el contenedor hace scroll
+    width: var(--mw);   // grande fija — el contenedor hace scroll
     height: auto;
     pointer-events: none;
 }
