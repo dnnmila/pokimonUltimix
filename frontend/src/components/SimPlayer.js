@@ -145,7 +145,7 @@ const battleForm = (pkm) => {
     };
 };
 
-const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onMovePreview, onCaptureRoll }) => {
+const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onMovePreview, onCaptureRoll, onRevealToken }) => {
     const { playerId } = useParams();
 
     // El audio del reproductor vive fuera de React para que la música no se
@@ -1291,7 +1291,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             else if (PkmRival_type.includes("POISON") || PkmRival_type.includes("GROUND") || PkmRival_type.includes("ROCK") || PkmRival_type.includes("GHOST") || PkmRival_type.includes("STEEL")) return -2;
             else return 0;
         } else if (Attack_type.includes("GROUND")) {
-            if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("ELECTRIC") || PkmRival_type.includes("POISON") || PkmRival_type.includes("ROCK") || PkmRival_type.includes("STEEL") || PkmRival_type.includes("ICE")) return 2;
+            if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("ELECTRIC") || PkmRival_type.includes("POISON") || PkmRival_type.includes("ROCK") || PkmRival_type.includes("STEEL")) return 2;
             else if (PkmRival_type.includes("GRASS") || PkmRival_type.includes("BUG") || PkmRival_type.includes("FLYING")) return -2;
             else return 0;
         } else if (Attack_type.includes("FLYING")) {
@@ -1304,7 +1304,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             else return 0;
         } else if (Attack_type.includes("BUG")) {
             if (PkmRival_type.includes("GRASS") || PkmRival_type.includes("PSYCHIC") || PkmRival_type.includes("DARK")) return 2;
-            else if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("FIGHTING") || PkmRival_type.includes("FLYING") || PkmRival_type.includes("GHOST") || PkmRival_type.includes("STEEL") || PkmRival_type.includes("FAIRY")) return -2;
+            else if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("FIGHTING") || PkmRival_type.includes("FLYING") || PkmRival_type.includes("GHOST") || PkmRival_type.includes("STEEL") || PkmRival_type.includes("POISON") || PkmRival_type.includes("FAIRY")) return -2;
             else return 0;
         } else if (Attack_type.includes("ROCK")) {
             if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("ICE") || PkmRival_type.includes("FLYING") || PkmRival_type.includes("BUG")) return 2;
@@ -1808,6 +1808,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         } catch (e) {
             console.error('Error al dar la moneda de huida:', e);
         }
+        await onRevealToken(playerId, wildFoundId);
         setShowWildModal(false);
         handleNextTurn();
     };
@@ -2812,6 +2813,8 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 fly={hasFly}
                 onFly={(nodeId) => onFlyMove(playerId, nodeId)}
                 preview={game.movePreview}
+                tokens={game.mapTokens}
+                myTurn={isMyTurn}
                 onPreview={(move) => onMovePreview(playerId, move)}
             />
             <ModalTMCatalog show={showTMCatalog} onClose={() => setShowTMCatalog(false)} />
@@ -4456,7 +4459,10 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                     catchValue={capture.catchValue}
                     discounts={capture.discounts}
                     used={(player.captureTried || []).includes(capture.pokedex)}
-                    onRoll={(die) => onCaptureRoll(playerId, die, capture.pokedex)}
+                    onRoll={async (die) => {
+                        if (capture.source === 'wild') await onRevealToken(playerId, capture.pokedex);
+                        return onCaptureRoll(playerId, die, capture.pokedex);
+                    }}
                     onResult={handleCaptureResult}
                     onClose={() => setCaptureFrom(null)}
                 />

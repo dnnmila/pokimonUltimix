@@ -15,6 +15,9 @@ class Game {
         // Lo que salió en el dado de avance mientras se elige casilla, para que
         // /map lo anuncie: { playerId, die, flying, options }.
         this.movePreview = null;
+        // Tokens boca arriba en el tablero: { [casilla]: pokedex }. Los que no
+        // están aquí siguen boca abajo. Ver revealMapToken.
+        this.mapTokens = {};
         this.battleOn = false;
         this.CurrentRival ={};
         this.weather = 'Normal';
@@ -314,6 +317,21 @@ class Game {
             if (player && face >= 1 && face <= 6) player.countDie('battle', face);
         }
         this.myPlayerDiceRows = [];
+    }
+
+    // Retar a un salvaje da la vuelta al token de la casilla donde está el
+    // jugador. Solo cuenta el que tiene el turno: fuera de él se pelea de
+    // práctica. No se mira si la casilla es de captura: solo esas pintan token.
+    revealMapToken(player, pokedex) {
+        if (!pokedex || !player?.mapNodeId || this.players[this.currentTurn] !== player) return;
+        this.mapTokens[player.mapNodeId] = pokedex;
+    }
+
+    // El salvaje dejó su casilla (lo atraparon o dio un nivel) y en su sitio va
+    // otro token boca abajo. Sin `pokedex` coincidente no era el de la casilla.
+    replaceMapToken(player, pokedex) {
+        const nodeId = player?.mapNodeId;
+        if (nodeId && this.mapTokens[nodeId] === pokedex) delete this.mapTokens[nodeId];
     }
 
     // Apunta quién ganó la ronda que se cierra. Va con el conteo de dados y no en

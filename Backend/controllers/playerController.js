@@ -25,6 +25,7 @@ function recordCatch(player, pokemon) {
         pokedex: pokemon.pokedex,
         pokemonName: pokemon.name,
     });
+    game.replaceMapToken(player, pokemon.pokedex);
 }
 
 // Función para abrir la base de datos
@@ -731,6 +732,11 @@ export const increaseLevel  = async (req, res) => {
                 rivalPokemonName: rivalPokemonName || null,
                 source: source || null
             });
+            // Contra un salvaje el nivel se cobra en vez de la captura, y el
+            // token sale del tablero igual
+            if (source === 'sim-battle' && player.simRival?.id.startsWith('SimRival-')) {
+                game.replaceMapToken(player, player.simRival.pokemons[0]?.pokedex);
+            }
         }
 
         console.log('Pokemon actualizado ');
@@ -1601,6 +1607,21 @@ export const movePreview = async (req, res) => {
             : null;
         updateGameAndNotify();
         res.status(200).json({ message: 'Avance anunciado' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Salvaje al que se reta sin pelear: capturarlo directo o huir de él. Los que se
+// pelean o se escanean ya dan la vuelta a su token al montarse el combate.
+export const revealToken = async (req, res) => {
+    try {
+        const { playerId, pokedex } = req.body;
+        const player = getPlayerById(playerId);
+        if (!player) return res.status(404).json({ message: 'Jugador no encontrado' });
+        getGame().revealMapToken(player, pokedex);
+        updateGameAndNotify();
+        res.status(200).json({ message: 'Token a la vista' });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

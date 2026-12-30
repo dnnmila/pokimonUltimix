@@ -14,7 +14,9 @@
       "y": 59.51,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 20.23,
+      "tokenY": 59.43
     },
     {
       "id": "node-1780007453935",
@@ -23,7 +25,9 @@
       "y": 53.04,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 20.25,
+      "tokenY": 53.16
     },
     {
       "id": "node-1780007465457",
@@ -32,7 +36,9 @@
       "y": 38.79,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 29.59,
+      "tokenY": 38.74
     },
     {
       "id": "node-1780007467283",
@@ -41,7 +47,9 @@
       "y": 33.74,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 20.56,
+      "tokenY": 33.83
     },
     {
       "id": "node-1780007469399",
@@ -50,7 +58,9 @@
       "y": 29.49,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 29.44,
+      "tokenY": 29.47
     },
     {
       "id": "node-1780007471183",
@@ -59,7 +69,9 @@
       "y": 27.07,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 20.39,
+      "tokenY": 27.29
     },
     {
       "id": "node-1780007474813",
@@ -68,7 +80,9 @@
       "y": 20,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 34.37,
+      "tokenY": 15.92
     },
     {
       "id": "node-1780007476080",
@@ -77,7 +91,9 @@
       "y": 23.03,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 37.22,
+      "tokenY": 27.29
     },
     {
       "id": "node-1780007478113",
@@ -86,7 +102,9 @@
       "y": 22.22,
       "label": "",
       "catchColor": "#e91e63",
-      "tokenDir": "bottom-right"
+      "tokenDir": "bottom-right",
+      "tokenX": 45.48,
+      "tokenY": 25.24
     },
     {
       "id": "node-1780007480275",
@@ -95,7 +113,9 @@
       "y": 19.39,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 51.56,
+      "tokenY": 23.63
     },
     {
       "id": "node-1780007482508",
@@ -104,7 +124,9 @@
       "y": 15.76,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 54,
+      "tokenY": 11.78
     },
     {
       "id": "node-1780007483874",
@@ -113,7 +135,9 @@
       "y": 19.39,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 56.53,
+      "tokenY": 23.62
     },
     {
       "id": "node-1780007486864",
@@ -122,7 +146,9 @@
       "y": 24.85,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 67.63,
+      "tokenY": 25.07
     },
     {
       "id": "node-1780007489664",
@@ -131,7 +157,9 @@
       "y": 11.07,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 68.17,
+      "tokenY": 10.98
     },
     {
       "id": "node-1780007491299",
@@ -140,7 +168,9 @@
       "y": 6.02,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "top-left"
+      "tokenDir": "top-left",
+      "tokenX": 63,
+      "tokenY": 3.14
     },
     {
       "id": "node-1780007492875",
@@ -149,7 +179,9 @@
       "y": 5.21,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 72.77,
+      "tokenY": 9.52
     },
     {
       "id": "node-1780007493789",
@@ -158,7 +190,9 @@
       "y": 5.21,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 77.53,
+      "tokenY": 9.71
     },
     {
       "id": "node-1780007497645",
@@ -167,7 +201,9 @@
       "y": 18.95,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 74.07,
+      "tokenY": 22.95
     },
     {
       "id": "node-1780007498860",
@@ -176,7 +212,9 @@
       "y": 18.54,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 78.88,
+      "tokenY": 22.82
     },
     {
       "id": "node-1780007500404",
@@ -185,7 +223,9 @@
       "y": 15.31,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 85.38,
+      "tokenY": 11.12
     },
     {
       "id": "node-1780007501709",
@@ -194,7 +234,9 @@
       "y": 15.31,
       "label": "",
       "catchColor": "#27ae60",
-      "tokenDir": "top-right"
+      "tokenDir": "top-right",
+      "tokenX": 90.78,
+      "tokenY": 12.35
     },
     {
       "id": "node-1780007506588",
@@ -203,7 +245,9 @@
       "y": 29.86,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 81.93,
+      "tokenY": 29.55
     },
     {
       "id": "node-1780007508568",
@@ -212,7 +256,9 @@
       "y": 30.26,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 91.63,
+      "tokenY": 30.3
     },
     {
       "id": "node-1780007510789",
@@ -221,7 +267,9 @@
       "y": 24.81,
       "label": "",
       "catchColor": "#9b59b6",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 93.87,
+      "tokenY": 24.72
     },
     {
       "id": "node-1780007515620",
@@ -230,7 +278,9 @@
       "y": 43.51,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 93.76,
+      "tokenY": 43.84
     },
     {
       "id": "node-1780007517431",
@@ -239,7 +289,9 @@
       "y": 50.18,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 93.23,
+      "tokenY": 50.57
     },
     {
       "id": "node-1780007519370",
@@ -248,7 +300,9 @@
       "y": 55.23,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 89.1,
+      "tokenY": 59.38
     },
     {
       "id": "node-1780007520955",
@@ -257,7 +311,9 @@
       "y": 58.26,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 82.63,
+      "tokenY": 62.54
     },
     {
       "id": "node-1780007522502",
@@ -266,7 +322,9 @@
       "y": 52,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 82.73,
+      "tokenY": 47.87
     },
     {
       "id": "node-1780007524298",
@@ -275,7 +333,9 @@
       "y": 58.26,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 78.07,
+      "tokenY": 62.54
     },
     {
       "id": "node-1780007525959",
@@ -284,7 +344,9 @@
       "y": 52.4,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 74.44,
+      "tokenY": 48.1
     },
     {
       "id": "node-1780007529713",
@@ -293,7 +355,9 @@
       "y": 37.17,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 74.39,
+      "tokenY": 41.53
     },
     {
       "id": "node-1780007531530",
@@ -302,7 +366,9 @@
       "y": 33.94,
       "label": "",
       "tokenDir": "top",
-      "catchColor": "#3498db"
+      "catchColor": "#3498db",
+      "tokenX": 77.42,
+      "tokenY": 29.85
     },
     {
       "id": "node-1780007533661",
@@ -311,7 +377,9 @@
       "y": 37.17,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 80.36,
+      "tokenY": 41.56
     },
     {
       "id": "node-1780007536452",
@@ -320,7 +388,9 @@
       "y": 44.24,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 69.13,
+      "tokenY": 44.11
     },
     {
       "id": "node-1780007539046",
@@ -329,7 +399,9 @@
       "y": 62.62,
       "label": "",
       "catchColor": "#9b59b6",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 70.81,
+      "tokenY": 62.43
     },
     {
       "id": "node-1780007540439",
@@ -338,7 +410,9 @@
       "y": 70.7,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 69.32,
+      "tokenY": 70.52
     },
     {
       "id": "node-1780007542212",
@@ -347,7 +421,9 @@
       "y": 69.69,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 79.39,
+      "tokenY": 73.84
     },
     {
       "id": "node-1780007543472",
@@ -356,7 +432,9 @@
       "y": 70.1,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 84.01,
+      "tokenY": 74.39
     },
     {
       "id": "node-1780007545180",
@@ -365,7 +443,9 @@
       "y": 70.7,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 88.79,
+      "tokenY": 74.68
     },
     {
       "id": "node-1780007547253",
@@ -374,7 +454,9 @@
       "y": 75.55,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "bottom-right"
+      "tokenDir": "bottom-right",
+      "tokenX": 75.08,
+      "tokenY": 78.71
     },
     {
       "id": "node-1780007548453",
@@ -383,7 +465,9 @@
       "y": 76.56,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 65.28,
+      "tokenY": 80.76
     },
     {
       "id": "node-1780007550205",
@@ -392,7 +476,9 @@
       "y": 76.56,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 60.58,
+      "tokenY": 80.82
     },
     {
       "id": "node-1780007553928",
@@ -401,7 +487,9 @@
       "y": 34.75,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 35.67,
+      "tokenY": 34.54
     },
     {
       "id": "node-1780007555081",
@@ -410,7 +498,9 @@
       "y": 40.6,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 38.83,
+      "tokenY": 40.93
     },
     {
       "id": "node-1780007556193",
@@ -419,7 +509,9 @@
       "y": 47.27,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 38.82,
+      "tokenY": 47.3
     },
     {
       "id": "node-1780007558487",
@@ -428,7 +520,9 @@
       "y": 58.18,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 38.52,
+      "tokenY": 58.04
     },
     {
       "id": "node-1780007560228",
@@ -437,7 +531,9 @@
       "y": 64.64,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 38.57,
+      "tokenY": 64.49
     },
     {
       "id": "node-1780007561979",
@@ -446,7 +542,9 @@
       "y": 70.1,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 32.68,
+      "tokenY": 70.29
     },
     {
       "id": "node-1780007563565",
@@ -455,7 +553,9 @@
       "y": 75.35,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 39.72,
+      "tokenY": 79.78
     },
     {
       "id": "node-1780007565129",
@@ -464,7 +564,9 @@
       "y": 75.55,
       "label": "",
       "catchColor": "#f1c40f",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 44.52,
+      "tokenY": 79.81
     },
     {
       "id": "node-1780007567862",
@@ -473,7 +575,9 @@
       "y": 37.98,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 56.04,
+      "tokenY": 42.35
     },
     {
       "id": "node-1780007568956",
@@ -482,7 +586,9 @@
       "y": 34.34,
       "label": "",
       "catchColor": "#3498db",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 58.64,
+      "tokenY": 29.72
     },
     {
       "id": "node-1780007573842",
@@ -491,7 +597,9 @@
       "y": 87.55,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 53.11,
+      "tokenY": 87.27
     },
     {
       "id": "node-1780007574912",
@@ -500,7 +608,9 @@
       "y": 92.2,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "bottom-right"
+      "tokenDir": "bottom-right",
+      "tokenX": 51.53,
+      "tokenY": 95.16
     },
     {
       "id": "node-1780007576608",
@@ -509,7 +619,9 @@
       "y": 91.79,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 41.78,
+      "tokenY": 87.2
     },
     {
       "id": "node-1780007577625",
@@ -518,7 +630,9 @@
       "y": 91.79,
       "label": "",
       "catchColor": "#9b59b6",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 37.25,
+      "tokenY": 87.23
     },
     {
       "id": "node-1780007579413",
@@ -527,7 +641,9 @@
       "y": 91.59,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "top"
+      "tokenDir": "top",
+      "tokenX": 29.66,
+      "tokenY": 87.1
     },
     {
       "id": "node-1780007582261",
@@ -536,7 +652,9 @@
       "y": 84.76,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 19.55,
+      "tokenY": 84.67
     },
     {
       "id": "node-1780007584121",
@@ -545,7 +663,9 @@
       "y": 78.3,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 19.12,
+      "tokenY": 77.99
     },
     {
       "id": "node-1780007585533",
@@ -554,7 +674,9 @@
       "y": 73.85,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 27.87,
+      "tokenY": 73.93
     },
     {
       "id": "node-1780007598759",
@@ -563,7 +685,9 @@
       "y": 46.66,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "bottom"
+      "tokenDir": "bottom",
+      "tokenX": 15.69,
+      "tokenY": 50.81
     },
     {
       "id": "node-1780007600563",
@@ -572,7 +696,9 @@
       "y": 41.01,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 16.24,
+      "tokenY": 41.01
     },
     {
       "id": "node-1780007602241",
@@ -581,7 +707,9 @@
       "y": 36.97,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 8.32,
+      "tokenY": 36.97
     },
     {
       "id": "node-1780007603940",
@@ -590,7 +718,9 @@
       "y": 31.11,
       "label": "",
       "catchColor": "#e74c3c",
-      "tokenDir": "right"
+      "tokenDir": "right",
+      "tokenX": 16.25,
+      "tokenY": 31.18
     },
     {
       "id": "node-1780007605304",
@@ -599,7 +729,9 @@
       "y": 26.26,
       "label": "",
       "catchColor": "#9b59b6",
-      "tokenDir": "left"
+      "tokenDir": "left",
+      "tokenX": 9.29,
+      "tokenY": 26.7
     },
     {
       "id": "node-1780007618126",
@@ -908,7 +1040,10 @@
       "x": 58.86,
       "y": 7.47,
       "label": "",
-      "catchColor": "#9b59b6"
+      "catchColor": "#9b59b6",
+      "tokenDir": "top-left",
+      "tokenX": 57,
+      "tokenY": 4.59
     },
     {
       "id": "node-1780008437946",

@@ -330,6 +330,7 @@ export const scanBattle = async (req, res) => {
                 const simRival = new Rival('SimRival-' + currentPlayer.id + '-' + Date.now(), 'Wild Pokemon');
                 simRival.addPokemon(pokemon);
                 currentPlayer.setSimRival(simRival);
+                game.revealMapToken(currentPlayer, pokemon.pokedex);
                 console.log('SimRival (master) asignado a ' + currentPlayer.name + ': ' + pokemon.name);
             }
         } else {
@@ -350,6 +351,7 @@ export const scanBattle = async (req, res) => {
                 const simRival = new Rival('SimRival-' + player.id + '-' + Date.now(), 'Wild Pokemon');
                 simRival.addPokemon(pokemon);
                 player.setSimRival(simRival);
+                game.revealMapToken(player, pokemon.pokedex);
                 console.log('SimRival asignado a ' + player.name + ': ' + pokemon.name);
             }
         }
@@ -567,6 +569,7 @@ export const simWildBattle = async (req, res) => {
         const simRival = new Rival('SimRival-' + playerId, 'Wild Pokemon');
         simRival.addPokemon(pokemon);
         player.setSimRival(simRival);
+        getGame().revealMapToken(player, pokemon.pokedex);
 
         updateGameAndNotify();
         res.status(200).json({ message: 'SimRival salvaje asignado al jugador ' + playerId });

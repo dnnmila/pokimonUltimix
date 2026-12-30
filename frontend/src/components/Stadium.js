@@ -239,9 +239,8 @@ const Stadium = ({game, player, rival, onHandleBattlePokemon, onHandleBattleAtta
                 return -2;
             else 
                     return 0;
-                //Pendiente de ajuster en modal y simPlayer
         } else if (Attack_type.includes("GROUND")) {
-            if (PkmRival_type.includes("POISON") || PkmRival_type.includes("ROCK") || PkmRival_type.includes("FIRE") || PkmRival_type.includes("ELECTRIC") || PkmRival_type.includes("STEEL") || PkmRival_type.includes("ICE")   )
+            if (PkmRival_type.includes("POISON") || PkmRival_type.includes("ROCK") || PkmRival_type.includes("FIRE") || PkmRival_type.includes("ELECTRIC") || PkmRival_type.includes("STEEL"))
                 return 2;
             else if (PkmRival_type.includes("FLYING") || PkmRival_type.includes("BUG") || PkmRival_type.includes("GRASS"))
                 return -2;
@@ -313,7 +312,7 @@ const Stadium = ({game, player, rival, onHandleBattlePokemon, onHandleBattleAtta
         } else if (Attack_type.includes("FAIRY")) {
             if (PkmRival_type.includes("FIGHTING") || PkmRival_type.includes("DRAGON") || PkmRival_type.includes("DARK"))
                 return 2;
-            else if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("POSION") || PkmRival_type.includes("STEEL"))
+            else if (PkmRival_type.includes("FIRE") || PkmRival_type.includes("POISON") || PkmRival_type.includes("STEEL"))
                 return -2;
             else 
                     return 0;
