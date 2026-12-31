@@ -42,7 +42,7 @@ import ModalRareCandy from "./modals/ModalRareCandy";
 import ModalRulesCard from "./modals/ModalRulesCard";
 import ModalHelp from "./modals/ModalHelp";
 import ModalMegaBattle from "./modals/ModalMegaBattle";
-import ModalInteractiveMap from "./modals/ModalInteractiveMap";
+import PlayerMap from "./PlayerMap";
 import { hasAbility } from "../boardMoves";
 import ModalCaptureRoll from "./modals/ModalCaptureRoll";
 import DiceHistogram, { DICE_KINDS, TOTAL_KIND, maxFaceCount, totalRolls } from "./DiceHistogram";
@@ -247,6 +247,11 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     const [showStore, setShowStore] = useState(false);
     const [showRulesGuide, setShowRulesGuide] = useState(false);
     const [showMap, setShowMap] = useState(false);
+    // Del mapa: casilla donde está la ficha, panel abierto ('team' | 'wild' | 'revive')
+    // y el aviso de pasar turno sin haber marcado el dado
+    const [here, setHere] = useState(null);
+    const [mapPanel, setMapPanel] = useState(null);
+    const [stayAsk, setStayAsk] = useState(false);
     const [pendingRequest, setPendingRequest] = useState(null);
     const [showOtherRivals, setShowOtherRivals] = useState(false);
     const [attachPkmId, setAttachPkmId] = useState(null);
@@ -421,6 +426,8 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     // el setup NO está. Si estuviera duplicada, un cambio en una se olvidaría
     // en la otra y saldrían los dos botones a la vez.
     const showingSetup = !rival || showSetup;
+    // El mapa se queda abierto durante la pelea, tapado: al terminar se vuelve a él
+    const mapVisible = showMap && showingSetup;
 
     // La misma rejilla 2x2 de tipos sirve al botón flotante de la batalla y al
     // de la barra del setup, así que se arma una vez
@@ -508,6 +515,15 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         // así que al primer jugador no le cambiaba y se quedaba sin aviso
     }, [isMyTurn]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // Con el mapa abierto el aviso no se contesta: el primer toque, sea donde sea, lo
+    // quita y hace además lo suyo
+    useEffect(() => {
+        if (!showTurnModal || !mapVisible) return;
+        const seen = () => { stopTurnAlert(); setShowTurnModal(false); };
+        window.addEventListener('pointerdown', seen, true);
+        return () => window.removeEventListener('pointerdown', seen, true);
+    }, [showTurnModal, mapVisible]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // Único punto que borra el salvaje encontrado. Se declara aquí arriba —antes
     // del `return` de "jugador no encontrado"— porque lo usa el efecto de turno.
     // `wildAsked` es el último pedido: lo que conteste el servidor de otro anterior ya
@@ -532,6 +548,12 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         if (prevIsMyTurn.current && !isMyTurn) clearWildFound();
         prevIsMyTurn.current = isMyTurn;
     }, [isMyTurn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Vencido o atrapado, el salvaje ya no está: si se siguiera ofreciendo, volver a
+    // tocarlo pondría otra vez su token en el mapa
+    const [wildDone, setWildDone] = useState(false);
+    const finishWild = () => { clearWildFound(); setWildDone(true); };
+    useEffect(() => { setWildDone(false); }, [isMyTurn, game.round]);
 
     // Fases de batalla (mismo patron que Stadium)
     const [myPokemon, setMyPokemon] = useState();
@@ -761,14 +783,20 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
 
     // Detectar pokemon escaneado por RFID → mostrar el mismo modal que búsqueda manual
     const prevSimRivalId  = useRef(null);
+    const simRivalLoaded  = useRef(false);
     const turnAlertTimer  = useRef(null);
     const turnAudio       = useRef(null);
     useEffect(() => {
         if (!player) return;
+        const loading = !simRivalLoaded.current;
+        simRivalLoaded.current = true;
         const rival = player.simRival;
         if (!rival || !rival.id.startsWith('SimRival-')) return;
         if (rival.id === prevSimRivalId.current) return; // ya procesado
         prevSimRivalId.current = rival.id;
+        // El que ya estaba al abrir la página es de antes y puede estar vencido o
+        // atrapado. Si sigue en la casilla, lo pone el efecto de abajo
+        if (loading) return;
 
         const scannedPokemon = rival.pokemons?.[0];
         if (!scannedPokemon) return;
@@ -794,11 +822,10 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 setShowWildModal(true);
             })
             .catch(() => setShowWildModal(false));
-    }, [player?.simRival?.id]);
+    }, [Boolean(player), player?.simRival?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // El salvaje que sigue a la vista en la casilla se pone solo, al empezar el turno o
-    // al llegar a ella, para retarlo sin volver a buscarlo. Va después del escaneo: al
-    // recargar la página manda el de la casilla.
+    // al llegar a ella, para retarlo sin volver a buscarlo.
     const tileWild = useRef({});
     useEffect(() => {
         if (!player || !isMyTurn) return;
@@ -818,6 +845,16 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             clearWildFound();
         }
     }, [isMyTurn, player?.mapNodeId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Con el mapa abierto: al caer en una casilla de captura sin token a la vista se pregunta
+    // qué salió. Si ya estaba a la vista, su ficha la abre el efecto de arriba.
+    const lastHere = useRef(null);
+    useEffect(() => {
+        const before = lastHere.current;
+        lastHere.current = here?.id || null;
+        if (!mapVisible || !before || !here || before === here.id) return;
+        if (isMyTurn && player?.hasMoved && here.type === 'catch' && !wildDone && !game.mapTokens?.[here.id]) setMapPanel('wild');
+    }, [here?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── Espejo de eventos ───────────────────────────────────────────────────
     // Lo que cada modal de evento va enseñando se publica aquí para que la tabla
@@ -1010,6 +1047,9 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     const canEvolveWithStone = (pkm) =>
         pkm.mega === 'evo' && (pkm.attach === 'LegendEvo' || pkm.attach === 'Mega');
 
+    const canEvolveNow = (pkm) =>
+        (pkm.extra >= pkm.nextLevel && pkm.nextLevel > 0) || pkm.nextLevel === -1 || canEvolveWithStone(pkm);
+
     const handleSimEvolve = async (pkm) => {
         if (pkm.nextLevel === -1) {
             onEvolvePokemon(player.id, pkm.id, pkm.evolution);
@@ -1094,7 +1134,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     // Tarjeta del equipo. Las seis van en una sola fila central.
     const renderMiniPkm = (pkm) => {
         const pkmImg = getPokemonImg(pkm.pokedex) || getSafePkmImg(pkm.pokedex, generation);
-        const canEvolve = (pkm.extra >= pkm.nextLevel && pkm.nextLevel > 0) || pkm.nextLevel === -1 || canEvolveWithStone(pkm);
+        const canEvolve = canEvolveNow(pkm);
         const isDead = pkm.state === 'Dead';
         // El boceto trae una barra de HP, pero aquí no hay puntos de vida: lo que sí
         // avanza es el progreso hacia la evolución, así que la barra muestra eso.
@@ -1798,8 +1838,9 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     const handleCaptureResult = async (caught) => {
         const { source, pokedex } = capture;
         setCaptureFrom(null);
-        // Solo se cierra el modal: la ficha del salvaje se queda en el setup
+        // Si escapó solo se cierra el modal: sigue en su casilla
         if (source === 'wild') setShowWildModal(false);
+        if (caught && (source === 'wild' || rival?.id?.startsWith('SimRival-'))) finishWild();
         if (source === 'horde') return handleHordeCatch(caught);
         if (caught) await handleAddToTeam(pokedex);
         if (source === 'raid') await handleRaidClose();
@@ -1845,6 +1886,10 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     // tarjeta (ganada / siguiente / pendiente).
     const gymLeaders = leaders.filter(l => l.category === 'gym');
     const badgeWonAt = (idx) => Boolean(player[`badge${idx + 1}`]);
+    // En el mapa no se ofrece volver a retar: ni al vencido ni al que ya ganó este turno
+    const leaderStatus = (badge) => (player[`badge${badge}`] ? 'won'
+        : (game.gymHistory || []).some(h => h.playerId === playerId && h.badge === badge && h.round === game.round) ? 'lost'
+        : 'pending');
     const badgesWon  = gymLeaders.reduce((n, _, idx) => n + (badgeWonAt(idx) ? 1 : 0), 0);
     const nextGymIdx = gymLeaders.findIndex((_, idx) => !badgeWonAt(idx));
     const teamSlots  = Array.from({ length: 6 }, (_, i) => (player.pokemons || [])[i] || null);
@@ -1863,7 +1908,6 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         setShowLeaderViewer(false);
         setShowStore(false);
         setShowRulesGuide(false);
-        setShowMap(false);
         setShowHelp(false);
         setShowSpecialFns(false);
         setMegaBattleOpen(false);
@@ -1899,12 +1943,15 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         setShowReplaceModal(false);
         setPendingCapturePokedex(null);
         if (isMyTurn && game.battlePublic) onToggleBattlePublic();
+        setMapPanel(null);
     };
 
-    // runNewSimulation cierra también el mapa: quien quiera abrirlo, después.
+    // El OK lleva directo al mapa: ahí están el dado y los botones de la casilla. Sin
+    // tablero en la región se queda en el home.
     const closeTurnModal = () => {
         stopTurnAlert();
         setShowTurnModal(false);
+        setShowMap(MAP_GENERATIONS.includes(generation));
         runNewSimulation();
     };
 
@@ -2629,6 +2676,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
             rivalPokemonName: rivalPokemon?.name,
             source: 'sim-battle',
         });
+        if (rival?.id?.startsWith('SimRival-')) finishWild();
         setLevelFlash({
             name: displayName(pkm),
             from: base.totalLevel,
@@ -2689,9 +2737,66 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
         }
     };
 
+    // Buscador de salvajes: lo comparten el home y el mapa
+    const wildSearch = (
+        <div className="sim-hud-wild">
+            <div className="sim-hud-wild-title">Pokémon salvaje</div>
+            <div className="sim-wild-search">
+                <input
+                    type="text"
+                    placeholder="Nombre o # Pokedex"
+                    value={wildPokemonId}
+                    autoComplete="off"
+                    onChange={(e) => handleWildInputChange(e.target.value)}
+                    onKeyDown={handleWildInputKeyDown}
+                    onBlur={() => setTimeout(() => setWildSuggestions([]), 150)}
+                />
+                {wildSuggestions.length > 0 && (
+                    <ul className="sim-wild-suggestions">
+                        {wildSuggestions.map((pkm, i) => {
+                            const img = getSafePkmImg(pkm.pokedex, generation);
+                            return (
+                                <li
+                                    key={pkm.pokedex}
+                                    className={`sim-wild-suggestion ${i === wildHighlight ? 'is-active' : ''}`}
+                                    // El mousedown solo frena el blur del input. Si además
+                                    // seleccionara aquí, la lista desaparecería antes del click
+                                    // y ese click caería sobre lo que quedó debajo.
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={(e) => { e.stopPropagation(); handleSelectWildSuggestion(pkm); }}
+                                    onMouseEnter={() => setWildHighlight(i)}
+                                >
+                                    <div
+                                        className="sim-wild-suggestion-img"
+                                        style={img ? { backgroundImage: `url(${img})` } : {}}
+                                    />
+                                    <span className="sim-wild-suggestion-name">{pkm.name}</span>
+                                    <span className="sim-wild-suggestion-id">{pkm.pokedex}</span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </div>
+            <button className="sim-hud-search-btn" onClick={handleSearchWildPokemon}>Buscar</button>
+
+            {wildPreviewImg
+                ? (
+                    <div className="sim-wild-preview" title="Ver al salvaje"
+                         onClick={() => { setMapPanel(null); setShowWildModal(true); }}>
+                        <img src={wildPreviewImg} alt={wildFoundId} className="sim-wild-preview-img" />
+                        <span className="sim-wild-preview-hint">Toca para pelear o capturar</span>
+                    </div>
+                )
+                : <div className="sim-hud-wild-empty">Busca un Pokémon para enfrentarlo o capturarlo</div>}
+        </div>
+    );
+
     return (
         <div className={`sim-player${themeClass(theme) ? ` ${themeClass(theme)}` : ''}`}>
-            {showTurnModal && (
+            {/* Con el mapa abierto basta un letrero: el dado ya está a la vista */}
+            {showTurnModal && mapVisible && <div className="pmap-turn"><b>⚡ ¡Es tu turno, {displayName(player)}!</b></div>}
+            {showTurnModal && !mapVisible && (
                 <div className="turn-modal-backdrop">
                     <div className="turn-modal">
                         {/* La mascota del tema toma el sitio del rayo; los temas
@@ -2702,16 +2807,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                                    alt="" />
                             : <div className="turn-modal-icon">⚡</div>}
                         <div className="turn-modal-text">¡Es tu turno,<br /><span>{displayName(player)}</span>!</div>
-                        {canRollMove ? (
-                            <div className="turn-modal-actions">
-                                <button className="turn-modal-btn" onClick={() => { closeTurnModal(); setShowMap(true); }}>{rollLabel}</button>
-                                {/* Comprar, curar o retar donde ya estás: el dado
-                                    sigue disponible en la barra de abajo */}
-                                <button className="turn-modal-btn turn-modal-btn--alt" onClick={closeTurnModal}>Hacer algo antes</button>
-                            </div>
-                        ) : (
-                            <button className="turn-modal-btn" onClick={closeTurnModal}>OK</button>
-                        )}
+                        <button className="turn-modal-btn" onClick={closeTurnModal}>OK</button>
                     </div>
                 </div>
             )}
@@ -2826,23 +2922,51 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 siguiente gimnasio. El dado y los turnos siguen en MapPlayer.js.
                 `players` es solo para ver dónde está cada uno: la única ficha
                 que se puede mover sigue siendo la propia. */}
-            <ModalInteractiveMap
-                show={showMap && MAP_GENERATIONS.includes(generation)}
-                onClose={() => setShowMap(false)}
-                generation={generation}
-                player={player}
-                players={game.players || []}
-                onMovePlayer={(nodeId) => onMovePlayerMap?.(playerId, nodeId)}
-                canRoll={canRollMove}
-                onRollMove={(die, nodeId) => onRollMove(playerId, die, nodeId)}
-                surf={hasSurf}
-                fly={hasFly}
-                onFly={(nodeId) => onFlyMove(playerId, nodeId)}
-                preview={game.movePreview}
-                tokens={game.mapTokens}
-                myTurn={isMyTurn}
-                onPreview={(move) => onMovePreview(playerId, move)}
-            />
+            {MAP_GENERATIONS.includes(generation) && (
+                <PlayerMap
+                    show={showMap}
+                    onClose={() => setShowMap(false)}
+                    hidden={!showingSetup}
+                    isMyTurn={isMyTurn}
+                    here={here}
+                    map={{
+                        generation,
+                        player,
+                        players: game.players || [],
+                        surf: hasSurf,
+                        fly: hasFly,
+                        canRoll: canRollMove,
+                        preview: game.movePreview,
+                        tokens: game.mapTokens,
+                        onHere: setHere,
+                        onMovePlayer: (nodeId) => onMovePlayerMap?.(playerId, nodeId),
+                        onRollMove: (die, nodeId) => onRollMove(playerId, die, nodeId),
+                        onFly: (nodeId) => onFlyMove(playerId, nodeId),
+                        onPreview: (move) => onMovePreview(playerId, move),
+                    }}
+                    team={teamSlots}
+                    teamCards={teamSlots.map((pkm, i) => (pkm ? renderMiniPkm(pkm) : renderEmptySlot(i)))}
+                    getImg={(pkm) => getPokemonImg(pkm.pokedex) || getSafePkmImg(pkm.pokedex, generation)}
+                    canEvolve={canEvolveNow}
+                    wildSearch={wildSearch}
+                    wild={wildFoundId ? {
+                        name: pokemonList.find(p => p.pokedex === wildFoundId)?.name || wildFoundId,
+                        img: wildPreviewImg,
+                    } : null}
+                    wildDone={wildDone}
+                    onOpenWild={() => setShowWildModal(true)}
+                    leaders={gymLeaders}
+                    leaderStatus={leaderStatus}
+                    onChallenge={handleSimLeader}
+                    onLeague={() => setShowOtherRivals(true)}
+                    onStore={() => setShowStore(true)}
+                    storePending={Boolean(pendingRequest)}
+                    onRevive={(pkm) => onChangeState(player.id, pkm.id, { source: 'manual-player', playerName: player.name })}
+                    panel={mapPanel}
+                    onPanel={setMapPanel}
+                    onNextTurn={() => (canRollMove ? setStayAsk(true) : handleNextTurn())}
+                />
+            )}
             <ModalTMCatalog show={showTMCatalog} onClose={() => setShowTMCatalog(false)} />
             <ModalEvents
                 show={showEvents}
@@ -3927,6 +4051,20 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                 </div>
             )}
 
+            {/* Quedarse es válido, pero lo normal era olvidar marcar el dado */}
+            {stayAsk && canRollMove && (
+                <div className="modal-backdrop" onClick={() => setStayAsk(false)}>
+                    <div className="levelup-prompt" onClick={e => e.stopPropagation()}>
+                        <div className="levelup-prompt-title">No marcaste el dado de avance</div>
+                        <div className="levelup-prompt-msg">¿Te quedas en esta casilla y pasas el turno?</div>
+                        <div className="levelup-prompt-buttons">
+                            <button className="levelup-btn-yes" onClick={() => setStayAsk(false)}>🎲 Marcar el dado</button>
+                            <button className="levelup-btn-no" onClick={() => { setStayAsk(false); handleNextTurn(); }}>Me quedo aquí</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Setup principal */}
             {showingSetup && (
                 <div className="sim-player__setup">
@@ -4055,57 +4193,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                         {/* Buscador de salvajes. Aquí tiene sitio de sobra, y sobre todo
                             el desplegable cae dentro de su propia columna en vez de
                             abrirse encima de las tarjetas de los líderes. */}
-                        <div className="sim-hud-wild">
-                            <div className="sim-hud-wild-title">Pokémon salvaje</div>
-                            <div className="sim-wild-search">
-                                <input
-                                    type="text"
-                                    placeholder="Nombre o # Pokedex"
-                                    value={wildPokemonId}
-                                    autoComplete="off"
-                                    onChange={(e) => handleWildInputChange(e.target.value)}
-                                    onKeyDown={handleWildInputKeyDown}
-                                    onBlur={() => setTimeout(() => setWildSuggestions([]), 150)}
-                                />
-                                {wildSuggestions.length > 0 && (
-                                    <ul className="sim-wild-suggestions">
-                                        {wildSuggestions.map((pkm, i) => {
-                                            const img = getSafePkmImg(pkm.pokedex, generation);
-                                            return (
-                                                <li
-                                                    key={pkm.pokedex}
-                                                    className={`sim-wild-suggestion ${i === wildHighlight ? 'is-active' : ''}`}
-                                                    // El mousedown solo frena el blur del input. Si además
-                                                    // seleccionara aquí, la lista desaparecería antes del click
-                                                    // y ese click caería sobre lo que quedó debajo.
-                                                    onMouseDown={(e) => e.preventDefault()}
-                                                    onClick={(e) => { e.stopPropagation(); handleSelectWildSuggestion(pkm); }}
-                                                    onMouseEnter={() => setWildHighlight(i)}
-                                                >
-                                                    <div
-                                                        className="sim-wild-suggestion-img"
-                                                        style={img ? { backgroundImage: `url(${img})` } : {}}
-                                                    />
-                                                    <span className="sim-wild-suggestion-name">{pkm.name}</span>
-                                                    <span className="sim-wild-suggestion-id">{pkm.pokedex}</span>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                )}
-                            </div>
-                            <button className="sim-hud-search-btn" onClick={handleSearchWildPokemon}>Buscar</button>
-
-                            {wildPreviewImg
-                                ? (
-                                    <div className="sim-wild-preview" title="Ver al salvaje"
-                                         onClick={() => setShowWildModal(true)}>
-                                        <img src={wildPreviewImg} alt={wildFoundId} className="sim-wild-preview-img" />
-                                        <span className="sim-wild-preview-hint">Toca para pelear o capturar</span>
-                                    </div>
-                                )
-                                : <div className="sim-hud-wild-empty">Busca un Pokémon para enfrentarlo o capturarlo</div>}
-                        </div>
+                        {wildSearch}
                     </section>
 
                     {/* ── Barra inferior: desafío final + herramientas + turno ── */}
