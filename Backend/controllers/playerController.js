@@ -887,7 +887,10 @@ export const attachTM  = async (req, res) => {
 // Va aparte de `attachMega` porque la evolución también lo necesita: un Pokémon
 // que evoluciona conservando la piedra estrena id, y sus megas hay que
 // rehacerlas contra el id nuevo o se quedan huérfanas.
-async function attachMegaForms(player, pokemon, db) {
+//
+// `megaPokedex` es la mega elegida, para las especies que tienen dos (Charizard
+// X/Y, Lucario...): solo se crea esa. Sin él se crean todas las que tenga.
+async function attachMegaForms(player, pokemon, db, megaPokedex = null) {
     player.removeMegasOf(pokemon.id);
 
     // Kyogre, Groudon, Hoopa y Kyurem traen MEGA='Yes' en la base de datos, pero
@@ -904,9 +907,9 @@ async function attachMegaForms(player, pokemon, db) {
     // (Zygarde Complete sí tiene mega de verdad, M0718, y viene con MEGA='Yes'.)
     if (pokemon.mega !== 'Yes' && pokemon.mega !== 'doble') return false;
 
-    // Mega principal (almacenada en pokemon.evolution)
-    const pokemonData = await db.get("SELECT * FROM pokemons WHERE POKEDEX = ? LIMIT 1", [pokemon.evolution]);
-    if (!pokemonData) return false;
+    // La mega principal está en pokemon.evolution
+    const mainMega = await db.get("SELECT POKEDEX FROM pokemons WHERE POKEDEX = ? LIMIT 1", [pokemon.evolution]);
+    if (!mainMega) return false;
 
     // Las formas que salen de aquí se buscan por id en la pantalla de batalla,
     // así que el id lleva el del Pokémon base: `totalPokemons` es el mismo para
@@ -939,14 +942,12 @@ async function attachMegaForms(player, pokemon, db) {
         player.addMega(mega);
     };
 
-    await buildMega(pokemonData);
-
-    // Megas alternativas (via PREEVOLUCION), excluyendo la principal ya agregada
+    // La principal y las alternativas (via PREEVOLUCION)
     const altMegas = await db.all("SELECT DISTINCT POKEDEX FROM pokemons WHERE PREEVOLUCION = ? AND POKEDEX != ?", [pokemon.pokedex, pokemon.evolution]);
-    for (const alt of altMegas) {
-        const altData = await db.get("SELECT * FROM pokemons WHERE POKEDEX = ? LIMIT 1", [alt.POKEDEX]);
-        if (!altData) continue;
-        await buildMega(altData);
+    const all = [pokemon.evolution, ...altMegas.map(a => a.POKEDEX)];
+    for (const dex of all.includes(megaPokedex) ? [megaPokedex] : all) {
+        const data = await db.get("SELECT * FROM pokemons WHERE POKEDEX = ? LIMIT 1", [dex]);
+        if (data) await buildMega(data);
     }
 
     pokemon.addAttach("Mega");
@@ -957,7 +958,7 @@ export const attachMega  = async (req, res) => {
     console.log('attach Mega  ');
     try {
         const db = await openDb();
-        const { playerId, pokemonId} = req.body;
+        const { playerId, pokemonId, megaPokedex } = req.body;
         console.log("playerId: "+playerId + "pokemonId: " + pokemonId );
         const player = getPlayerById(playerId);
         if (!player) {
@@ -971,7 +972,7 @@ export const attachMega  = async (req, res) => {
         // La piedra ocupa el mismo hueco que el objeto legendario, así que
         // ponerla deshace la transformación (ver revertLegendaryForm).
         await revertLegendaryForm(pokemon, db);
-        await attachMegaForms(player, pokemon, db);
+        await attachMegaForms(player, pokemon, db, megaPokedex);
 
         console.log('Pokemon mega');
         updateGameAndNotify();

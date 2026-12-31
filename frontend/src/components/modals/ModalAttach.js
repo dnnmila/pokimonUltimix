@@ -8,6 +8,7 @@ import ModalZCatalog from './ModalZCatalog';
 import ModalTeraCatalog from './ModalTeraCatalog';
 import ModalEquipCatalog from './ModalEquipCatalog';
 import ModalLegendaryChoice from './ModalLegendaryChoice';
+import SERVER_IP from '../../config.js';
 import { tmPowerFor } from '../../data/tms';
 import { legendaryFormsFor, legendaryUse } from '../../data/legendaryEvos';
 
@@ -22,6 +23,8 @@ const ModalAttach = ({ show, onClose,currentPlayer,pokemonId,onAttach,attachTM,a
     const [showTera, setShowTera] = useState(false);
     const [showEquip, setShowEquip] = useState(false);
     const [showLegend, setShowLegend] = useState(false);
+    // Las dos megas de la especie mientras se elige una; null = no hay que elegir
+    const [megaForms, setMegaForms] = useState(null);
   
 
     
@@ -107,13 +110,27 @@ const ModalAttach = ({ show, onClose,currentPlayer,pokemonId,onAttach,attachTM,a
         onClose();
     };
 
-    const attachMegaHandle = (currentPlayer,pokemonId) => {
-        console.log('Atttch Mega');
-        attachMega(currentPlayer.id, pokemonId);
+    const attachMegaHandle = (megaPokedex = null) => {
+        attachMega(currentPlayer.id, pokemonId, megaPokedex);
+        setMegaForms(null);
         setOpenTM('false');
         onClose();
-
     }
+
+    // La piedra es de UNA mega: a las especies que tienen dos se les pregunta
+    // cuál, y en la batalla solo podrán subir a esa. Para cambiarla se vuelve a
+    // adjuntar la piedra.
+    const pickMega = async () => {
+        if (targetPokemon?.mega !== 'doble') return attachMegaHandle();
+        try {
+            const res = await fetch(`${SERVER_IP}/mega-forms?pokedex=${encodeURIComponent(targetPokemon.pokedex)}`);
+            const { forms = [] } = await res.json();
+            if (forms.length > 1) return setMegaForms(forms);
+            attachMegaHandle(forms[0]?.pokedex);
+        } catch (error) {
+            console.error('Error al buscar las megas:', error);
+        }
+    };
 
     // Para qué le sirve el objeto legendario a este Pokémon: 'form' (lo
     // transforma), 'evolve' (le habilita la evolución, Zygarde) o null.
@@ -156,7 +173,7 @@ const ModalAttach = ({ show, onClose,currentPlayer,pokemonId,onAttach,attachTM,a
         if (item.kind === 'z')    return setShowZ(true);
         if (item.kind === 'tera') return setShowTera(true);
         if (item.kind === 'equip') return setShowEquip(true);
-        if (item.kind === 'mega') return attachMegaHandle(currentPlayer, pokemonId);
+        if (item.kind === 'mega') return pickMega();
         if (item.kind === 'legend') {
             // Zygarde: el objeto no monta ninguna forma, solo se queda puesto
             // para habilitar la evolución. Es un adjuntar normal y corriente.
@@ -281,6 +298,15 @@ const ModalAttach = ({ show, onClose,currentPlayer,pokemonId,onAttach,attachTM,a
                 options={legendForms}
                 onSelect={attachLegendaryHandle}
                 onClose={() => setShowLegend(false)}
+            />
+
+            <ModalLegendaryChoice
+                show={megaForms !== null}
+                options={megaForms}
+                title={`¿Qué Mega ${targetPokemon?.name || ''}?`}
+                big
+                onSelect={attachMegaHandle}
+                onClose={() => setMegaForms(null)}
             />
         </div>
     );

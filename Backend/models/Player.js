@@ -252,7 +252,8 @@ class Player {
                 });
         }
         if (pokemon.gmaxPokedex) {
-            this.gmaxes.forEach(gmax => {
+            // Solo el suyo: sin filtrar, subir a uno cambiaba el nivel de todos
+            this.gmaxes.filter(g => g.pokedex === pokemon.gmaxPokedex).forEach(gmax => {
                 gmax.extra = pokemon.extra;
                 gmax.totalLevel = gmax.level + gmax.extra;
             });

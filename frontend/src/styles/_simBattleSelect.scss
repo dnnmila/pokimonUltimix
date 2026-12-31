@@ -150,9 +150,7 @@
     }
 }
 
-// Columna derecha del jugador: el interruptor de pestañas encima y las
-// tarjetas debajo. Existe para que el interruptor no se coma el ancho de la
-// figura, que es lo que pasaba cuando los tres iban en la misma fila.
+// Columna derecha del jugador: las tarjetas del equipo.
 .sbs-mine-team {
     display: flex;
     flex-direction: column;
@@ -183,6 +181,8 @@
     &:hover { transform: scale(1.03); }
 }
 
+.sbs-cardview-img--round { border-radius: 50%; }
+
 .sbs-cardview-empty {
     align-self: center;
     padding: 1rem 1.2rem;
@@ -191,6 +191,31 @@
     font-size: 0.82rem;
     line-height: 1.5;
     color: var(--hud-dim);
+}
+
+// ── Token del Pokémon propio elegido (izquierda de tu banda) ────────────────
+// Mismo sitio que la carta del rival, una banda más abajo
+.sbs-token {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: min(18rem, 22%);
+    min-height: 0;
+
+    .sbs-cardview-empty { text-align: center; }
+}
+
+.sbs-token-img {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 50%;
+    box-shadow: var(--hud-shadow-lg);
+    cursor: zoom-in;
+    transition: transform 0.15s;
+
+    &:hover { transform: scale(1.03); }
+    &.is-dyna { box-shadow: 0 0 0 4px #c2185b, 0 0 18px #ff4f9a; }
 }
 
 // ── Alineación del rival: líder primero y su equipo a su derecha ────────────
@@ -500,50 +525,15 @@
     padding-top: 0.2rem;
 }
 
-// ── Interruptor equipo / formas especiales ──────────────────────────────────
-.sbs-switch {
-    display: flex;
-    align-items: stretch;
-    gap: 2px;
-    margin-left: auto;
-    padding: 2px;
-    border-radius: 999px;
-    background: rgba(var(--hud-ink-rgb), 0.1);
-}
+// Con el token al lado, seis tarjetas a su ancho ya no caben en una fila: en
+// rejilla se angostan entre todas en vez de mandar una al renglón de abajo
+.sbs:not(.sbs--mirror) .sbs-cards {
+    display: grid;
+    grid-template-columns: repeat(var(--card-cols, 6), minmax(0, 7.4rem));
 
-.sbs-switch-btn {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.32rem 0.9rem;
-    border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: bold;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--hud-dim);
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-
-    b {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 1.15rem;
-        height: 1.15rem;
-        border-radius: 999px;
-        background: rgba(var(--hud-ink-rgb), 0.12);
-        font-size: 0.66rem;
-    }
-
-    &:hover { color: var(--hud-ink); }
-
-    &.is-on {
-        background: var(--hud-gold);
-        color: #fff;
-        box-shadow: var(--hud-shadow);
-        b { background: rgba(0, 0, 0, 0.22); color: #fff; }
-    }
+    .sbs-card { width: auto; min-width: 0; }
+    // Más angosta, un nombre largo pasa a dos líneas en vez de cortarse
+    .sbs-card-name { white-space: normal; }
 }
 
 .sbs-card {
@@ -571,24 +561,32 @@
         box-shadow: 0 0 0 3px rgba(var(--hud-accent-rgb), 0.5), var(--hud-shadow-lg);
         transform: translateY(-3px);
     }
-
-    // Ancla de la marca del Orbe Tera
-    position: relative;
 }
 
-// Marca de Orbe Tera en la tarjeta del equipo: un punto del color del tipo del
-// orbe, en la esquina. No es un botón — teracristalizar se decide abajo, en la
-// barra, y solo para el Pokémon ya elegido; esto solo avisa de que puede.
-.sbs-card-tera {
-    position: absolute;
-    top: 0.3rem;
-    right: 0.3rem;
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 3px;
-    transform: rotate(45deg);
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 0 6px currentColor;
+// Con qué más puede subir (Mega, G-Max, Dynamax, Tera). Va abajo del todo: solo
+// avisa, la forma se elige en la ventana que sale al tocar la tarjeta.
+.sbs-card-forms {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.2rem;
+    margin-top: auto;
+    padding-top: 0.3rem;
+}
+
+.sbs-card-form {
+    padding: 0.08rem 0.45rem;
+    border-radius: 999px;
+    background: var(--hud-gold);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+
+    &--gmax,
+    &--dynamax { background: #c2185b; }
 }
 
 .sbs-card-top {
@@ -686,7 +684,6 @@
 }
 
 .sbs-pick {
-    position: relative; // ancla del globo de Movimientos Max
     display: flex;
     align-items: center;
     gap: 0.55rem;
@@ -717,184 +714,101 @@
     min-width: 0;
 }
 
-// Botón de teracristalización, en la barra inferior y solo cuando el Pokémon
-// elegido lleva orbe. Es un interruptor de un solo estado visible, así que los
-// dos extremos tienen que separarse mucho: apagado el orbe va en gris, a media
-// luz y con el borde punteado —lee como "hueco por rellenar"—; encendido se
-// enciende en DORADO CLARO y late.
-//
-// El encendido NO usa el color del tipo a propósito. Se probó y no funciona: con
-// los tipos oscuros (Siniestro #705848, Lucha, Veneno) el botón "encendido" se
-// veía tan apagado como el apagado. El dorado claro es el mismo que ya marca la
-// carta elegida en esta pantalla, así que además dice lo mismo que el resto de
-// la interfaz: esto está seleccionado. El tipo se lee en el texto de al lado.
-.sbs-tera {
+// Con qué forma sube el elegido. El primero vuelve a abrir la ventana de Mega y
+// G-Max; Dynamax y Tera son interruptores: apagados se quedan a media luz.
+.sbs-form-btns {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.3rem;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.2rem;
+
+    .sbs-pick--rival & { justify-content: flex-end; }
 }
 
-.sbs-tera-orb {
-    width: 3rem;
-    height: 3rem;
-    flex: 0 0 auto;
+.sbs-form-btn {
     display: flex;
     align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.4);
-    border: 2px dashed rgba(255, 255, 255, 0.3);
+    gap: 0.35rem;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--hud-accent-soft);
+    font-size: 0.74rem;
+    font-weight: bold;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, box-shadow 0.2s, transform 0.15s;
 
-    img {
-        width: 76%;
-        height: 76%;
-        object-fit: contain;
-        // Apagado: el orbe se reconoce, pero está claramente inerte
-        filter: grayscale(1) brightness(0.6);
-        opacity: 0.6;
-        transition: filter 0.2s, opacity 0.2s;
-    }
+    u { font-weight: normal; opacity: 0.85; }
 
-    &:hover { transform: scale(1.06); }
+    &--toggle {
+        border: 1px dashed rgba(255, 255, 255, 0.45);
+        background: rgba(0, 0, 0, 0.22);
+        color: rgba(255, 255, 255, 0.8);
 
-    &.is-on {
-        border: 2px solid var(--hud-accent-soft);
-        background: rgba(var(--hud-accent-rgb), 0.35);
-        animation: sbs-tera-pulse 1.6s ease-in-out infinite;
+        img { width: 1.35rem; height: 1.35rem; object-fit: contain; opacity: 0.8; }
 
-        img {
-            filter: brightness(1.15) drop-shadow(0 0 4px #fff);
-            opacity: 1;
+        &.is-on {
+            border: 1px solid #fff;
+            background: var(--hud-gold);
+            color: #fff;
+            img { opacity: 1; }
         }
     }
 }
 
-// El latido remata la diferencia: encendido el orbe está vivo, apagado quieto.
-@keyframes sbs-tera-pulse {
-    0%, 100% { box-shadow: 0 0 10px rgba(var(--hud-accent-rgb), 0.85),
-                           inset 0 0 8px rgba(255, 255, 255, 0.35); }
-    50%      { box-shadow: 0 0 22px var(--hud-accent-soft),
-                           inset 0 0 15px rgba(255, 255, 255, 0.55); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .sbs-tera-orb.is-on {
-        animation: none;
-        box-shadow: 0 0 16px var(--hud-accent-soft), inset 0 0 12px rgba(255, 255, 255, 0.45);
-    }
-}
-
-.sbs-tera-label {
-    font-size: 0.72rem;
-    font-weight: bold;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
-    color: rgba(255, 255, 255, 0.55);
-    transition: color 0.15s;
-
-    // Encendido va en el mismo dorado claro que el botón, no en el color del
-    // tipo, por lo mismo: tiene que leerse igual de bien con los 19
-    &.is-on {
-        color: var(--hud-accent-soft);
-        text-shadow: 0 0 8px rgba(var(--hud-accent-rgb), 0.6);
-    }
-}
-
-// ── Transformaciones al subir (orbe Tera / Dynamax) ─────────────────────────
-// Los dos interruptores comparten fila y estilo: son la misma decisión —con qué
-// forma sube este Pokémon— y son excluyentes, así que tienen que leerse como dos
-// caras de lo mismo y no como dos ajustes sueltos.
-.sbs-forms {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    flex-wrap: wrap;
-
-    // El lado del rival va alineado a la derecha como el resto de su bloque
-    &--rival { justify-content: flex-end; }
-}
-
-// El botón Dynamax reusa .sbs-tera-orb entero (mismo tamaño, mismo apagado en
-// gris punteado, mismo encendido dorado que late). Lo único suyo es que la
-// imagen no es redonda, así que no se le puede recortar tan justo.
-.sbs-dyna .sbs-tera-orb img {
-    width: 84%;
-    height: 84%;
-}
-
-// Los tres Movimientos Max resultantes. Va como globo POR ENCIMA de la barra
-// —no dentro— porque la barra inferior tiene la altura contada para el iPad y
-// tres renglones más la desbordarían empujando la fila del equipo.
-.sbs-dyna-moves {
-    position: absolute;
-    bottom: calc(100% + 0.45rem);
-    left: 0;
-    z-index: 5;
+// Los Movimientos Max del que sube dinamaxizado (MaxMoveCards): cuadritos con
+// el icono del tipo, el mismo dibujo que en la guía de efectos
+.maxcards {
     display: flex;
     flex-direction: column;
-    gap: 0.22rem;
-    min-width: 21rem;
-    max-width: 30rem;
-    padding: 0.45rem 0.6rem;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.82);
-    border: 1px solid var(--hud-accent-soft);
-    box-shadow: var(--hud-shadow-lg);
-
-    // El globo del rival crece hacia la izquierda: anclado a la izquierda se
-    // saldría de la pantalla, porque su bloque está pegado al borde derecho.
-    &--rival {
-        left: auto;
-        right: 0;
-        text-align: left;
-    }
-}
-
-.sbs-dyna-move {
-    display: flex;
-    align-items: center;
     gap: 0.4rem;
-    min-width: 0;
-    font-size: 0.68rem;
-    line-height: 1.25;
-    color: rgba(255, 255, 255, 0.9);
+    flex: 0 0 auto;
+    width: min(15rem, 22%);
+    min-height: 0;
+    overflow-y: auto;
+
+    // El primero y el último empujan: centrado si cabe, y con scroll si no
+    justify-content: flex-start;
+    > :first-child { margin-top: auto; }
+    > :last-child  { margin-bottom: auto; }
+
+    // En la banda del rival va a la derecha de su token, donde sobra sitio
+    .sbs-cardview & { width: 15rem; max-height: 100%; margin-left: 0.8rem; }
 }
 
-.sbs-dyna-move-type {
+.maxcard {
+    flex-shrink: 0;
+    padding: 0.4rem 0.5rem;
+    border-radius: 10px;
+    border-left: 4px solid var(--max-type);
+    background: var(--hud-card);
+    color: var(--hud-ink);
+    box-shadow: var(--hud-shadow);
+}
+
+.maxcard-head { display: flex; align-items: center; gap: 0.45rem; }
+
+.maxcard-icon {
     flex: 0 0 auto;
-    width: 0.6rem;
-    height: 0.6rem;
+    width: 1.9rem;
+    height: 1.9rem;
     border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: var(--max-type) center / cover no-repeat;
 }
 
-.sbs-dyna-move-name {
-    flex: 0 0 auto;
-    color: var(--hud-accent-soft);
-    white-space: nowrap;
-}
-
-.sbs-dyna-move-str {
-    flex: 0 0 auto;
-    min-width: 1.1rem;
-    text-align: center;
-    font-weight: bold;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.16);
-}
-
-// El efecto es el renglón largo: es el único que puede recortarse
-.sbs-dyna-move-eff {
+.maxcard-names {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
     min-width: 0;
-    flex: 1 1 auto;
-    color: rgba(255, 255, 255, 0.72);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.1;
+
+    b     { font-size: 0.88rem; }
+    small { font-size: 0.66rem; color: var(--hud-dim); }
 }
+
+.maxcard-str { font-size: 1.25rem; font-weight: bold; }
+.maxcard-eff { margin-top: 0.25rem; font-size: 0.68rem; line-height: 1.25; }
 
 .sbs-pick-label {
     font-size: 0.6rem;
@@ -994,6 +908,8 @@
     max-height: 82vh;
     border-radius: 12px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+
+    &--round { border-radius: 50%; }
 }
 
 .sbs-zoom-hint {
@@ -1002,6 +918,119 @@
     letter-spacing: 0.16em;
     text-transform: uppercase;
     text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+// ── Elegir con qué forma sube (ModalBattleForm) ─────────────────────────────
+.bform-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 390; // debajo de la carta a pantalla completa
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    box-sizing: border-box;
+    background: var(--hud-veil);
+}
+
+.bform {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+    max-width: 100%;
+    max-height: 100%;
+    padding: 1.1rem 1.3rem;
+    box-sizing: border-box;
+    border-radius: 16px;
+    background: var(--hud-card);
+    color: var(--hud-ink);
+    box-shadow: 0 14px 44px rgba(10, 24, 50, 0.45);
+}
+
+.bform-title {
+    font-size: 1.35rem;
+    font-weight: bold;
+    text-align: center;
+}
+
+.bform-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.9rem;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.2rem;
+}
+
+.bform-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    width: 15.5rem;
+    padding: 0.6rem;
+    box-sizing: border-box;
+    border-radius: 14px;
+    border: 3px solid rgba(var(--hud-ink-rgb), 0.14);
+    background: rgba(var(--hud-ink-rgb), 0.04);
+    cursor: pointer;
+    transition: border-color 0.15s;
+
+    &:hover { border-color: rgba(var(--hud-ink-rgb), 0.35); }
+    &.is-on { border-color: var(--hud-gold); }
+}
+
+.bform-label {
+    padding: 0.12rem 0.8rem;
+    border-radius: 999px;
+    background: var(--hud-dim);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: bold;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+
+    .bform-card--mega & { background: var(--hud-gold); }
+    .bform-card--gmax & { background: #c2185b; }
+}
+
+.bform-token {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    object-fit: contain;
+
+    &--none {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px dashed rgba(var(--hud-ink-rgb), 0.28);
+        color: var(--hud-dim);
+        box-sizing: border-box;
+    }
+}
+
+.bform-close {
+    padding: 0.5rem 1.6rem;
+    border: none;
+    border-radius: 999px;
+    background: rgba(var(--hud-ink-rgb), 0.12);
+    color: var(--hud-ink);
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.bform-name { font-weight: bold; text-align: center; line-height: 1.15; }
+.bform-lvl  { font-size: 0.82rem; color: var(--hud-dim); }
+
+// En el teléfono, dos por fila
+@media (max-width: 600px) {
+    .bform { padding: 0.8rem 0.6rem; }
+    .bform-title { font-size: 1.1rem; }
+    .bform-options { gap: 0.5rem; }
+    .bform-card { width: calc(50% - 0.25rem); padding: 0.4rem; }
 }
 
 // ── Pantallas por debajo del iPad horizontal ────────────────────────────────
@@ -1019,6 +1048,14 @@
     .sbs-card-art { height: 4.2rem; }
 }
 
+// Tableta en vertical y móvil: hay alto de sobra y poco ancho, así que las
+// tarjetas vuelven a repartirse en varias filas
+@media (max-width: 900px) {
+    .sbs:not(.sbs--mirror) .sbs-cards {
+        grid-template-columns: repeat(auto-fit, minmax(5.6rem, 6.2rem));
+    }
+}
+
 @media (max-width: 780px) {
     .sbs-title-sub { display: none; }
     // Sin alto propio: cada banda toma el suyo y la pantalla scrollea
@@ -1033,15 +1070,16 @@
     .sbs-figure-art { min-height: 9rem; }
     .sbs-orbs { justify-content: center; }
 
-    // Tu figura también pasa arriba y centrada, por lo mismo que la carta del
-    // rival: en vertical no hay ancho para dos columnas
-    .sbs-side--mine { flex-direction: column; }
+    // Tu token y tu figura pasan arriba, lado a lado, y el equipo debajo a todo
+    // el ancho: en vertical no hay sitio para las tres columnas
+    .sbs-side--mine { flex-wrap: wrap; justify-content: center; }
+    .sbs-token { width: 11rem; height: 11rem; }
+    .sbs-side--mine .maxcards { width: 11rem; flex: 1 1 9rem; }
+    .sbs-cardview { flex-wrap: wrap; gap: 0.6rem; .maxcards { margin-left: 0; } }
+    .sbs-mine-team { flex: 1 0 100%; }
     // Apilada ya no le quita ancho a nadie, así que recupera tamaño fijo: el
     // 18% de arriba la dejaría en cuatro dedos en un móvil estrecho
     .sbs-figure--me { align-self: center; width: 7.5rem; }
-
-    .sbs-switch { width: 100%; margin: 0.4rem 0 0; }
-    .sbs-switch-btn { flex: 1; justify-content: center; }
 
     .sbs-footer { flex-wrap: wrap; }
     .sbs-fight { width: 100%; text-align: center; padding: 0.55rem 1rem; }

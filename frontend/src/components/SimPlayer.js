@@ -145,7 +145,7 @@ const battleForm = (pkm) => {
     };
 };
 
-const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onSetFormsView, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onMovePreview, onCaptureRoll, onRevealToken }) => {
+const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle, onChangeState, onIncreaseLevel, onStartSimMirror, onSimRematch, onHandleBattlePokemon, onHandleBattleAttack, onHandleTotales, onChangeBattlePhase, onHandleDice, onHandleBonuses, onHandleBonusFinal, onToggleBattlePublic, onEvolvePokemon, onNextTurn, onAddPokemon, onRemovePokemon, onAttach, attachTM, attachMega, attachTera, attachEquip, attachLegendary, onRaidStart, onRaidTeam, onRaidRound, onRaidFinish, onRaidClear, onHordeStart, onHordeTeam, onHordeRound, onHordeFinish, onHordeClear, onTrainerStart, onTrainerRound, onTrainerClear, onRoyaleStart, onRoyaleRound, onRoyaleClear, onFrontierStart, onFrontierFinish, onFrontierClear, onPokeStarStart, onPokeStarLevel, onPokeStarClear, onMegaForms, onRandomMega, onSimMegaBattle, onUndergroundBattle, onEventMirror, onBagAdd, onBagRemove, onMarkEventUsed, onSetFieldMove, onMovePlayerMap, onRollMove,onFlyMove, onMovePreview, onCaptureRoll, onRevealToken }) => {
     const { playerId } = useParams();
 
     // El audio del reproductor vive fuera de React para que la música no se
@@ -2724,7 +2724,7 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
     // No toca nada del estado local; la batalla sigue arrancando en la confirmación.
     const handlePreviewSelection = (side, pkm) => {
         if (!isMyTurn || !pkm) return;
-        onHandleBattlePokemon(side, pkm.id);
+        onHandleBattlePokemon(side, pkm.id, battleForm(pkm));
     };
 
     // Las dos elecciones se confirman juntas. Contra un salvaje el propio
@@ -4300,7 +4300,6 @@ const SimPlayer = ({ game, onSimWildBattle, onSimLeaderBattle, onSimPlayerBattle
                     beaten={leaderIdx}
                     onConfirm={handleConfirmSelection}
                     onPreview={handlePreviewSelection}
-                    onToggleForms={(showForms) => { if (isMyTurn) onSetFormsView(showForms); }}
                     onBack={handleNewSimulation}
                     onOpenTypeChart={() => setShowTypeChart(v => !v)}
                     onOpenRules={() => setShowRulesGuide(true)}

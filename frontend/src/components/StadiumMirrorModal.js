@@ -147,7 +147,6 @@ const StadiumMirrorModal = ({ game }) => {
                         pokemonList={pokemonList}
                         selectedMine={playerPkm}
                         selectedTheirs={rivalPkm}
-                        formsView={game.simFormsView}
                     />
                 )}
 

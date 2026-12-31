@@ -70,4 +70,17 @@
         display: flex;
         gap: 0.4rem;
     }
+
+    // El estilo general de .close-modal es de ancho fijo y aplastaba «Cerrar»
+    .close-modal {
+        width: auto;
+        height: auto;
+        padding: 0.5rem 1.4rem;
+    }
+
+    // Para elegir mirando los ataques, que se leen en el token (las dos megas)
+    &--big .modal-evolve-choice__img {
+        width: min(16rem, 34vw);
+        height: min(16rem, 34vw);
+    }
 }

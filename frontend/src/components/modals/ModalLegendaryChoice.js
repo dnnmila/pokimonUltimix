@@ -9,7 +9,10 @@ import React from 'react';
 // vea distinta. La diferencia es que aquí los nombres y los tokens salen de
 // data/legendaryEvos.js en vez de la base de datos, porque el objeto no cambia
 // tipos hasta que el backend arma la forma.
-const ModalLegendaryChoice = ({ show, options, onSelect, onClose }) => {
+//
+// Lo usa también la mega piedra en las especies con dos megas (Charizard X/Y,
+// Lucario...), con `big`: ahí lo que decide son los ataques, que van en el token.
+const ModalLegendaryChoice = ({ show, options, onSelect, onClose, title = 'Forma Legendaria', big = false }) => {
     if (!show || !options?.length) return null;
 
     const getImageUrl = (pokedex) => {
@@ -20,8 +23,8 @@ const ModalLegendaryChoice = ({ show, options, onSelect, onClose }) => {
 
     return (
         <div className="modal-backdrop" onClick={onClose}>
-            <div className="modal-evolve-choice" onClick={e => e.stopPropagation()}>
-                <div className="modal-evolve-choice__title">Forma Legendaria</div>
+            <div className={`modal-evolve-choice ${big ? 'modal-evolve-choice--big' : ''}`} onClick={e => e.stopPropagation()}>
+                <div className="modal-evolve-choice__title">{title}</div>
                 <div className="modal-evolve-choice__options">
                     {options.map(opt => (
                         <div
