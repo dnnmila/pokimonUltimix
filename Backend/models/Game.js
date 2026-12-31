@@ -51,10 +51,6 @@ class Game {
         this.rivalBonusAtk3 = 0;
         this.battlePhase = 'PokemonSelection';
         this.battlePublic = false;
-        // Qué grupo del equipo está mirando el jugador en la selección: equipo
-        // normal o megas / G-Max. Solo lo consume el espejo del marcador, para
-        // enseñar lo mismo que la tablet.
-        this.simFormsView = false;
         this.generation = 1;
         this.pendingPurchases = [];
         this.purchaseHistory = [];
@@ -415,7 +411,6 @@ class Game {
         this.CurrentRival = player.simRival;
         this.battlePublic = true;
         this.battlePhase = 'PokemonSelection';
-        this.simFormsView = false;
         // Manda el espejo de la batalla: el del evento ya cumplió (el montaje
         // era justo lo que enseñaba) y dejarlo puesto solo taparía el combate.
         this.eventMirror = null;
@@ -453,7 +448,6 @@ class Game {
         if (!player?.simRival) return;
         this.CurrentRival = player.simRival;
         this.battlePublic = true;
-        this.simFormsView = false;
         this.eventMirror = null;
         this.myPlayerPkmAtk = [];
         this.myRivalPkmAtk = [];

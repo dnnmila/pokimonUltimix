@@ -484,7 +484,8 @@ const setFieldMove = async (slot, id, owner) => {
     }
 };
 
-const attachMega = async (playerId ,pokemonId) => {
+// `megaPokedex`: cuál de sus megas, en las especies que tienen dos (Charizard X/Y)
+const attachMega = async (playerId ,pokemonId, megaPokedex = null) => {
     try {
         console.log("playerId" + playerId);
         console.log("pokemonId"+ pokemonId);
@@ -493,7 +494,7 @@ const attachMega = async (playerId ,pokemonId) => {
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ playerId, pokemonId}),
+            body: JSON.stringify({ playerId, pokemonId, megaPokedex }),
         });
 
         if (response.ok) {
@@ -1192,20 +1193,6 @@ const onHandleBonuses = async (player, b1, b2, b3) => {
     }
 };
 
-// Qué pestaña del equipo mira el jugador en la selección de combatientes.
-// Solo la usa el espejo del marcador, para enseñar lo mismo que su tablet.
-const onSetFormsView = async (showForms) => {
-    try {
-        await fetch(`${SERVER_IP}/set-forms-view`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ showForms }),
-        });
-    } catch (error) {
-        console.error('Error al cambiar la vista de formas:', error);
-    }
-};
-
 const onChangeBattlePhase = async (newPhase) => {
     try {
         console.log("onChangeBattlePhase request");
@@ -1265,7 +1252,7 @@ return (
                 no distingue mayúsculas, así que /Score entra por aquí igual. */}
             <Route path="/Table" element={<Score />} />
             <Route path="/battle" element={ <Stadium game={game} player={game.players[game.currentTurn]} rival={game.CurrentRival}  onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onToggleBattlePublic={toggleBattlePublic} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} increaseLevel={increaseLevel} changeState={changeState}/>} />
-            <Route path="/pokedex/:playerId" element={<SimPlayer game={game} onSimWildBattle={simWildBattle} onSimLeaderBattle={simLeaderBattle} onSimPlayerBattle={simPlayerBattle} onChangeState={changeState} onIncreaseLevel={increaseLevel} onStartSimMirror={startSimMirror} onSimRematch={simRematch} onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onSetFormsView={onSetFormsView} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} onToggleBattlePublic={toggleBattlePublic} onEvolvePokemon={evolvePokemon} onNextTurn={playerNextTurn} onAddPokemon={addPokemonToPlayer} onRemovePokemon={removePokemonToPlayer} onAttach={attachItem} attachTM={attachTM} attachMega={attachMega} attachTera={attachTera} attachEquip={attachEquip} attachLegendary={attachLegendary} onRaidStart={raidStart} onRaidTeam={raidTeam} onRaidRound={raidRound} onRaidFinish={raidFinish} onRaidClear={raidClear} onHordeStart={hordeStart} onHordeTeam={hordeTeam} onHordeRound={hordeRound} onHordeFinish={hordeFinish} onHordeClear={hordeClear} onTrainerStart={trainerBattleStart} onTrainerRound={trainerBattleRound} onTrainerClear={trainerBattleClear} onRoyaleStart={royaleStart} onRoyaleRound={royaleRound} onRoyaleClear={royaleClear} onFrontierStart={frontierBattleStart} onFrontierFinish={frontierBattleFinish} onFrontierClear={frontierBattleClear} onPokeStarStart={pokeStarStart} onPokeStarLevel={pokeStarLevel} onPokeStarClear={pokeStarClear} onMegaForms={megaForms} onRandomMega={randomMega} onSimMegaBattle={simMegaBattle} onUndergroundBattle={undergroundBattle} onEventMirror={eventMirror} onBagAdd={bagAdd} onBagRemove={bagRemove} onMarkEventUsed={markEventUsed} onSetFieldMove={setFieldMove} onMovePlayerMap={updateMapPosition} onRollMove={rollMove} onFlyMove={flyMove} onMovePreview={movePreview} onCaptureRoll={captureRoll} onRevealToken={revealToken}/>} />
+            <Route path="/pokedex/:playerId" element={<SimPlayer game={game} onSimWildBattle={simWildBattle} onSimLeaderBattle={simLeaderBattle} onSimPlayerBattle={simPlayerBattle} onChangeState={changeState} onIncreaseLevel={increaseLevel} onStartSimMirror={startSimMirror} onSimRematch={simRematch} onHandleBattlePokemon={onHandleBattlePokemon} onHandleBattleAttack={onHandleBattleAttack} onHandleTotales={onHandleTotales} onChangeBattlePhase={onChangeBattlePhase} onHandleDice={onHandleDice} onHandleBonuses={onHandleBonuses} onHandleBonusFinal={onHandleBonusFinal} onToggleBattlePublic={toggleBattlePublic} onEvolvePokemon={evolvePokemon} onNextTurn={playerNextTurn} onAddPokemon={addPokemonToPlayer} onRemovePokemon={removePokemonToPlayer} onAttach={attachItem} attachTM={attachTM} attachMega={attachMega} attachTera={attachTera} attachEquip={attachEquip} attachLegendary={attachLegendary} onRaidStart={raidStart} onRaidTeam={raidTeam} onRaidRound={raidRound} onRaidFinish={raidFinish} onRaidClear={raidClear} onHordeStart={hordeStart} onHordeTeam={hordeTeam} onHordeRound={hordeRound} onHordeFinish={hordeFinish} onHordeClear={hordeClear} onTrainerStart={trainerBattleStart} onTrainerRound={trainerBattleRound} onTrainerClear={trainerBattleClear} onRoyaleStart={royaleStart} onRoyaleRound={royaleRound} onRoyaleClear={royaleClear} onFrontierStart={frontierBattleStart} onFrontierFinish={frontierBattleFinish} onFrontierClear={frontierBattleClear} onPokeStarStart={pokeStarStart} onPokeStarLevel={pokeStarLevel} onPokeStarClear={pokeStarClear} onMegaForms={megaForms} onRandomMega={randomMega} onSimMegaBattle={simMegaBattle} onUndergroundBattle={undergroundBattle} onEventMirror={eventMirror} onBagAdd={bagAdd} onBagRemove={bagRemove} onMarkEventUsed={markEventUsed} onSetFieldMove={setFieldMove} onMovePlayerMap={updateMapPosition} onRollMove={rollMove} onFlyMove={flyMove} onMovePreview={movePreview} onCaptureRoll={captureRoll} onRevealToken={revealToken}/>} />
             <Route path="/map" element={<GameMap game={game} onMovePlayer={updateMapPosition} />} />
             <Route path="/progress" element={<ProgressChart />} />
             <Route path="/stats" element={<Stats />} />

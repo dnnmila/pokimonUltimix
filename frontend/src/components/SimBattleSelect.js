@@ -4,10 +4,11 @@ import { getLeaderPortrait, getLeaderCardImg } from '../data/leaders';
 import { typeColor, typeLabel } from '../pokemonTypes';
 import PokemonName from './PokemonName';
 import MusicPlayer from './MusicPlayer';
-import { applyTera, hasTeraOrb, TERA_BY_ID } from '../data/teraTypes';
-import { applyDynamax, canDynamax, previewMaxMoves, maxEffectText } from '../data/maxMoves';
-import imgTeraOrb from '../images/store/chart/TeraOrb.png';
+import ModalBattleForm from './modals/ModalBattleForm';
+import MaxMoveCards from './MaxMoveCards';
+import { formsFor, togglesFor, baseOf } from '../data/battleForms';
 import imgDynamax from '../images/dinamax.png';
+import imgTeraOrb from '../images/store/chart/TeraOrb.png';
 import { displayName, nameTitle } from '../moteName';
 import pokeBall from '../images/Poke_Ball.png';
 
@@ -16,7 +17,11 @@ import pokeBall from '../images/Poke_Ball.png';
 const tryRequire = (fn) => { try { return fn(); } catch { return null; } };
 
 const pokemonArt = (pokedex) => (pokedex ? tryRequire(() => require(`../images/POKEMON/${pokedex}.png`)) : null);
-const tokenArt   = (pokedex) => (pokedex ? tryRequire(() => require(`../images/tokens_ultimix/${pokedex}.png`)) : null);
+// La variante shiny (0442s) no tiene token propio: es el mismo que el normal
+const tokenArt   = (pokedex) => (pokedex
+    ? tryRequire(() => require(`../images/tokens_ultimix/${pokedex}.png`))
+        || tryRequire(() => require(`../images/tokens_ultimix/${pokedex.replace(/s$/, '')}.png`))
+    : null);
 const leaderArt  = (pokedex, gen) => (pokedex ? tryRequire(() => require(`../images/Leaders${gen}/${pokedex}.png`)) : null);
 
 // Las medallas 9 y 10 —Alto Mando y Campeón— son las mismas en toda generación
@@ -102,66 +107,32 @@ const SimBattleSelect = ({
     fixedTheirs = null,
     // Cuántos del equipo rival ya han caído, para tacharlos en la fila
     beaten = 0,
-    formsView = false,
     onConfirm,
     onBack,
     onOpenTypeChart,
     onOpenRules,
     onNextTurn,
     onPreview,
-    onToggleForms,
 }) => {
     const isWild   = rival.name === 'Wild Pokemon';
     const isPlayer = (rival.id || '').startsWith('SimPlayer-');
     const isLeader = (rival.id || '').startsWith('SimLeader-');
 
-    const rivalTeam = useMemo(() => [
-        ...(rival.pokemons || []),
-        ...(rival.megas || []),
-        ...(rival.dynamax ? (rival.gmaxes || []) : []),
-    ], [rival]);
-
-    const myTeam  = player.pokemons || [];
-    const myForms = useMemo(() => [
-        ...(player.megas || []),
-        ...(player.dynamax ? (player.gmaxes || []) : []),
-    ], [player]);
+    // Solo el equipo: las megas y los G-Max se eligen al tocar a su Pokémon, y
+    // Dynamax y Tera con los botones de abajo (ver data/battleForms)
+    const rivalTeam = rival.pokemons || [];
+    const myTeam    = player.pokemons || [];
 
     const [mineLocal, setMineLocal] = useState(null);
     // Contra un salvaje solo hay un rival posible: se da por elegido y la
     // pantalla se reduce a escoger con quién le respondes.
     const [theirsLocal, setTheirsLocal] = useState(isWild ? (rivalTeam[0] || null) : null);
-    // Megas y G-Max no salen de entrada: saturaban la fila del equipo. Se
-    // alternan con un botón, y solo se ve un grupo a la vez. En el espejo la
-    // pestaña no se pulsa: llega desde la partida para reflejar lo de la tablet.
-    const [showFormsLocal, setShowFormsLocal] = useState(false);
-    // Sin megas ni G-Max no hay pestaña que valga: si no, un `formsView` heredado
-    // de otra batalla dejaría la fila vacía
-    const showForms = (readOnly ? formsView : showFormsLocal) && myForms.length > 0;
-
-    const toggleForms = (value) => {
-        if (readOnly) return;
-        setShowFormsLocal(value);
-        if (onToggleForms) onToggleForms(value);
-    };
-    // Carta ampliada a pantalla completa, para leerle bien los ataques
+    // Carta ampliada a pantalla completa, para leerle bien los ataques:
+    // { src, round }. `round` es para el token, que es redondo y no una carta
     const [zoomCard, setZoomCard] = useState(null);
 
-    // ¿Sube teracristalizado? Solo aplica al Pokémon elegido, y solo si lleva
-    // orbe. Se guarda como bandera y no como objeto ya transformado porque al
-    // cambiar de Pokémon hay que olvidarla (ver pickMine).
-    const [teraOn, setTeraOn] = useState(false);
-    // ¿Sube dinamaxizado? Misma idea que el orbe, pero la ficha no es del
-    // Pokémon sino del jugador (`player.dynamax`, que se enciende y se apaga a
-    // mano desde la vista de Player). Las dos transformaciones son
-    // EXCLUYENTES: se sube teracristalizado o dinamaxizado, nunca las dos.
-    const [dynaOn, setDynaOn] = useState(false);
-    // Y el mismo interruptor del lado del rival. En esta pantalla el jugador del
-    // turno elige LOS DOS Pokémon (así se juega en la mesa), así que si el rival
-    // no tuviera botón su ficha Dynamax sería inservible en un duelo. Solo puede
-    // encenderse si `rival.dynamax` está activa, que únicamente pasa cuando el
-    // rival es otro entrenador (los líderes y los salvajes no la tienen).
-    const [rivalDynaOn, setRivalDynaOn] = useState(false);
+    // De qué lado está abierta la pregunta de la forma: 'mine', 'theirs' o null
+    const [formPick, setFormPick] = useState(null);
 
     // Carta que se enseña del lado del rival. Por defecto la del que va a
     // pelear; con el rival impuesto, tocar cualquiera de los suyos cambia solo
@@ -177,38 +148,29 @@ const SimBattleSelect = ({
         : (fixedTheirs || theirsLocal);
     const peeked = (!readOnly && rivalPeek) || theirs;
 
+    // De cada lado: el Pokémon del equipo, sus formas con token propio y los
+    // interruptores del que pelea. El rival va sin Tera: el orbe es de su
+    // Pokémon y lo declara en su tablet.
+    const mineBase      = baseOf(player, mine);
+    const theirsBase    = baseOf(rival, theirs);
+    const mineForms     = formsFor(player, mineBase);
+    const theirsForms   = isPlayer ? formsFor(rival, theirsBase) : [];
+    const mineToggles   = togglesFor(player, mineBase, mine);
+    const theirsToggles = isPlayer ? togglesFor(rival, theirsBase, theirs, { tera: false }) : [];
+
+    // Lo que se guarda es el Pokémon tal y como sube, ya en su forma: a partir
+    // de aquí la batalla no sabe si venía de una piedra, un orbe o una ficha.
+    const setMine = (fighter) => {
+        setMineLocal(fighter);
+        if (onPreview) onPreview('MyPlayer', fighter);
+    };
+
+    // Tocar al que ya está elegido no le quita la forma: vuelve a preguntar
     const pickMine = (pkm) => {
         if (readOnly) return;
-        setMineLocal(pkm);
-        // Cada Pokémon trae su propio orbe (o ninguno) y no todos pueden
-        // dinamaxizarse: la elección del anterior no puede arrastrarse.
-        setTeraOn(false);
-        setDynaOn(false);
-        if (onPreview) onPreview('MyPlayer', pkm);
+        if (mineBase?.id !== pkm.id) setMine(pkm);
+        if (formsFor(player, pkm).length > 1) setFormPick('mine');
     };
-
-    // Los dos interruptores se apagan entre sí: encender uno apaga el otro.
-    const toggleTera = () => { setDynaOn(false); setTeraOn(!teraOn); };
-    const toggleDyna = () => { setTeraOn(false); setDynaOn(!dynaOn); };
-
-    // El Pokémon tal y como sube a la batalla, ya transformado. Es lo único que
-    // sale de esta pantalla: a partir de aquí la batalla no sabe (ni necesita
-    // saber) si venía de un orbe o de una ficha Dynamax.
-    const fighterOf = (pkm) => {
-        if (!pkm) return pkm;
-        if (dynaOn) return applyDynamax(pkm);
-        if (teraOn) return applyTera(pkm);
-        return pkm;
-    };
-
-    // La ficha Dynamax es del jugador y se gasta a mano: aquí solo se ofrece
-    // mientras esté encendida y el Pokémon elegido pueda usarla (los que tienen
-    // forma G-Max suben con su token, no con ataques Max — ver canDynamax).
-    const canOfferDyna = Boolean(player.dynamax) && canDynamax(mine);
-    const maxPreview   = dynaOn && mine ? previewMaxMoves(mine) : [];
-
-    const canOfferRivalDyna = Boolean(rival.dynamax) && canDynamax(theirs);
-    const rivalMaxPreview   = rivalDynaOn && theirs ? previewMaxMoves(theirs) : [];
 
     // El rival impuesto no se toca, así que nadie avisaba al espejo del máster
     // de quién sale: se publica en cuanto se sabe, sin esperar a un toque.
@@ -217,13 +179,17 @@ const SimBattleSelect = ({
         onPreview('Rival', fixedTheirs);
     }, [fixedTheirs?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const setTheirs = (fighter) => {
+        setTheirsLocal(fighter);
+        if (onPreview) onPreview('Rival', fighter);
+    };
+
     const pickTheirs = (pkm) => {
         if (readOnly || isWild) return;
         // Con rival impuesto el toque es solo para mirar la carta
         if (fixedTheirs) return setRivalPeek(pkm);
-        setTheirsLocal(pkm);
-        setRivalDynaOn(false);
-        if (onPreview) onPreview('Rival', pkm);
+        if (theirsBase?.id !== pkm.id) setTheirs(pkm);
+        if (isPlayer && formsFor(rival, pkm).length > 1) setFormPick('theirs');
     };
 
     // Los Pokémon del líder llegan con POKEDEX de carta (gym1_1), no con el del
@@ -282,6 +248,8 @@ const SimBattleSelect = ({
     // Pokémon de líder, y el token redondo de siempre para el resto.
     const cardOf = (pkm) => (pkm ? leaderArt(pkm.pokedex, generation) || tokenArt(pkm.pokedex) : null);
 
+    const isRoundCard = (pkm) => !leaderArt(pkm.pokedex, generation);
+
     // Figura grande del rival, estilo arcade: el líder de cuerpo entero. Contra un
     // salvaje no hay entrenador, así que la figura es el propio Pokémon.
     const firstRivalDex = rival.pokemons?.[0]?.pokedex;
@@ -317,8 +285,10 @@ const SimBattleSelect = ({
 
     // ── Círculo del equipo rival ────────────────────────────────────────────
     const renderOrb = (pkm, i) => {
-        const art = artInfo(pkm);
-        const chosen = theirs?.id === pkm.id;
+        const chosen = theirsBase?.id === pkm.id;
+        // El elegido se pinta ya en la forma con la que sube
+        const shown = chosen ? theirs : pkm;
+        const art = artInfo(shown);
         // Ya derrotado: contra un líder se pelea en orden, así que los que
         // quedan detrás del que sale son los que ya han caído.
         const down   = pkm.state === 'Dead' || (Boolean(fixedTheirs) && i < beaten);
@@ -326,25 +296,25 @@ const SimBattleSelect = ({
         return (
             <div key={pkm.id || `${pkm.name}-${i}`}
                  className={`sbs-orb ${chosen ? 'sbs-orb--chosen' : ''} ${down ? 'sbs-orb--dead' : ''} ${peeking ? 'sbs-orb--peek' : ''}`}
-                 style={{ '--pkm-type': typeColor(pkm.type1) }}
+                 style={{ '--pkm-type': typeColor(shown.type1) }}
                  title={readOnly ? nameTitle(pkm)
                      : fixedTheirs ? `Ver la carta de ${displayName(pkm)}`
                      : `Elegir a ${displayName(pkm)}`}
                  onClick={() => pickTheirs(pkm)}>
                 <div className={`sbs-orb-disc ${art.isCard ? 'sbs-orb-disc--card' : ''}`}
                      style={art.src ? { backgroundImage: `url(${art.src})` } : {}}>
-                    <span className="sbs-orb-lvl">{pkm.totalLevel}</span>
+                    <span className="sbs-orb-lvl">{shown.totalLevel}</span>
                     {pkm.status !== 'Normal' && (
                         <span className={`status_pokemon sbs-orb-status ${pkm.status}`} />
                     )}
                     {chosen  && <span className="sbs-orb-tag">{fixedTheirs ? 'Sale' : 'Elegido'}</span>}
                     {!chosen && down && <span className="sbs-orb-tag sbs-orb-tag--down">Derrotado</span>}
                 </div>
-                <PokemonName pkm={pkm} as="div" className="sbs-orb-name" />
+                <PokemonName pkm={shown} as="div" className="sbs-orb-name" />
                 <div className="sbs-orb-types">
-                    <span style={{ backgroundColor: typeColor(pkm.type1) }}>{typeLabel(pkm.type1)}</span>
-                    {pkm.type2 && pkm.type2 !== 'NONE' && (
-                        <span style={{ backgroundColor: typeColor(pkm.type2) }}>{typeLabel(pkm.type2)}</span>
+                    <span style={{ backgroundColor: typeColor(shown.type1) }}>{typeLabel(shown.type1)}</span>
+                    {shown.type2 && shown.type2 !== 'NONE' && (
+                        <span style={{ backgroundColor: typeColor(shown.type2) }}>{typeLabel(shown.type2)}</span>
                     )}
                 </div>
             </div>
@@ -353,18 +323,25 @@ const SimBattleSelect = ({
 
     // ── Tarjeta del equipo propio ───────────────────────────────────────────
     const renderCard = (pkm, i) => {
-        const art = artOf(pkm);
-        const chosen = mine?.id === pkm.id;
+        const chosen = mineBase?.id === pkm.id;
+        // El elegido se pinta ya en la forma con la que sube
+        const shown = chosen ? mine : pkm;
+        const art = artOf(shown);
+        // Dynamax no se anuncia, lo tendrían todos: solo se marca si va activo
+        const chips = [
+            ...formsFor(player, pkm).slice(1),
+            ...togglesFor(player, pkm, shown).filter(t => t.kind === 'tera' || t.on),
+        ];
         const isDead = pkm.state === 'Dead';
         return (
             <div key={pkm.id || `${pkm.name}-${i}`}
                  className={`sbs-card ${chosen ? 'sbs-card--chosen' : ''} ${isDead ? 'sbs-card--dead' : ''}`}
-                 style={{ '--pkm-type': typeColor(pkm.type1) }}
+                 style={{ '--pkm-type': typeColor(shown.type1) }}
                  title={isDead ? `${displayName(pkm)} está debilitado`
                               : readOnly ? nameTitle(pkm) : `Elegir a ${displayName(pkm)}`}
                  onClick={() => pickMine(pkm)}>
                 <div className="sbs-card-top">
-                    <span className="sbs-card-lvl">{pkm.totalLevel}</span>
+                    <span className="sbs-card-lvl">{shown.totalLevel}</span>
                     {pkm.status !== 'Normal' && (
                         <span className={`status_pokemon sbs-card-status ${pkm.status}`} />
                     )}
@@ -372,20 +349,49 @@ const SimBattleSelect = ({
                 <div className="sbs-card-art" style={art ? { backgroundImage: `url(${art})` } : {}}>
                     {isDead && <span className="sbs-card-ko">KO</span>}
                 </div>
-                <PokemonName pkm={pkm} as="div" className="sbs-card-name" />
+                <PokemonName pkm={shown} as="div" className="sbs-card-name" />
                 <div className="sbs-card-types">
-                    <i style={{ backgroundColor: typeColor(pkm.type1) }} />
-                    {pkm.type2 && pkm.type2 !== 'NONE' && (
-                        <i style={{ backgroundColor: typeColor(pkm.type2) }} />
+                    <i style={{ backgroundColor: typeColor(shown.type1) }} />
+                    {shown.type2 && shown.type2 !== 'NONE' && (
+                        <i style={{ backgroundColor: typeColor(shown.type2) }} />
                     )}
                 </div>
-                {/* Marca del orbe: hay que verla ANTES de elegir, porque es
-                    parte de con qué cuenta ese Pokémon */}
-                {hasTeraOrb(pkm) && (
-                    <span className="sbs-card-tera"
-                          style={{ backgroundColor: typeColor(pkm.teraType) }}
-                          title={`Orbe Tera ${TERA_BY_ID[pkm.teraType]?.tipo || pkm.teraType}`} />
+                {/* Con qué más puede subir: hay que verlo ANTES de elegir */}
+                {chips.length > 0 && (
+                    <div className="sbs-card-forms">
+                        {chips.map(f => (
+                            <span key={f.id || f.kind} className={`sbs-card-form sbs-card-form--${f.kind}`}
+                                  style={f.kind === 'tera' ? { backgroundColor: typeColor(pkm.teraType) } : {}}>
+                                {f.label}
+                            </span>
+                        ))}
+                    </div>
                 )}
+            </div>
+        );
+    };
+
+    // ── Con qué forma sube, en la barra de abajo ────────────────────────────
+    const renderFormBtns = (side) => {
+        const [forms, toggles, fighter, set] = side === 'mine'
+            ? [mineForms, mineToggles, mine, setMine]
+            : [theirsForms, theirsToggles, theirs, setTheirs];
+        if (forms.length < 2 && toggles.length === 0) return null;
+        return (
+            <div className="sbs-form-btns">
+                {forms.length > 1 && (
+                    <div className="sbs-form-btn" title="Cambiar la forma con la que sube"
+                         onClick={() => setFormPick(side)}>
+                        {(forms.find(f => f.id === fighter.id) || forms[0]).label} <u>Cambiar</u>
+                    </div>
+                )}
+                {toggles.map(t => (
+                    <div key={t.kind} className={`sbs-form-btn sbs-form-btn--toggle ${t.on ? 'is-on' : ''}`}
+                         title={t.on ? `Quitar ${t.label}` : `Subir con ${t.label}`}
+                         onClick={() => set(t.fighter)}>
+                        <img src={t.kind === 'dynamax' ? imgDynamax : imgTeraOrb} alt="" /> {t.label}
+                    </div>
+                ))}
             </div>
         );
     };
@@ -438,11 +444,11 @@ const SimBattleSelect = ({
             <section className="sbs-side sbs-side--rival">
                 <div className="sbs-cardview">
                     {peeked && cardOf(peeked) ? (
-                        <img className="sbs-cardview-img"
+                        <img className={`sbs-cardview-img ${isRoundCard(peeked) ? 'sbs-cardview-img--round' : ''}`}
                              src={cardOf(peeked)}
                              alt={peeked.name}
                              title="Toca para ver la carta en grande"
-                             onClick={() => setZoomCard(cardOf(peeked))} />
+                             onClick={() => setZoomCard({ src: cardOf(peeked), round: isRoundCard(peeked) })} />
                     ) : (
                         <div className="sbs-cardview-empty">
                             {readOnly
@@ -450,6 +456,7 @@ const SimBattleSelect = ({
                                 : <>Toca un Pokémon de {displayName(rival)}<br />para ver su carta</>}
                         </div>
                     )}
+                    {!readOnly && theirs?.dynamaxActive && <MaxMoveCards pkm={theirsBase} />}
                 </div>
 
                 <div className="sbs-lineup">
@@ -491,6 +498,32 @@ const SimBattleSelect = ({
                 tarjetas debajo, lo que dejaba la pantalla descompensada — el
                 rival tenía figura de arcade y tú un avatar de lista. */}
             <section className="sbs-side sbs-side--mine">
+                {/* El token del que elegiste, justo debajo de la carta del rival
+                    para comparar ataques: en la mesa los tokens se pierden. El
+                    hueco está siempre, aunque no haya nadie elegido, para que
+                    las tarjetas no se muevan bajo el dedo al tocar una.
+                    En el espejo no va: allí las tarjetas necesitan el ancho. */}
+                {!readOnly && (
+                    <div className="sbs-token">
+                        {mine && tokenArt(mine.pokedex) ? (
+                            <img className={`sbs-token-img ${mine.dynamaxActive ? 'is-dyna' : ''}`}
+                                 src={tokenArt(mine.pokedex)}
+                                 alt={mine.name}
+                                 title="Toca para ver el token en grande"
+                                 onClick={() => setZoomCard({ src: tokenArt(mine.pokedex), round: true })} />
+                        ) : (
+                            <div className="sbs-cardview-empty">
+                                {mine
+                                    ? <>{displayName(mine)}<br />no tiene imagen de token</>
+                                    : <>Toca un Pokémon<br />para ver su token</>}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* Dinamaxizado, lo que hay que leer son sus ataques nuevos: ocupan
+                    el sitio de tu figura, pegados al token */}
+                {!readOnly && mine?.dynamaxActive ? <MaxMoveCards pkm={mineBase} /> : (
                 <div className="sbs-figure sbs-figure--me">
                     {/* La figura entera, no el recorte de avatar: aquí se pinta
                         con `contain` y hay sitio de sobra para la escena */}
@@ -499,30 +532,16 @@ const SimBattleSelect = ({
                     <div className="sbs-plate sbs-plate--me">
                         <span className="sbs-plate-name">{displayName(player)}</span>
                         <span className="sbs-plate-role">
-                            {showForms ? 'Megas y G-Max' : 'Tu equipo'}
+                            Tu equipo
                         </span>
                     </div>
                 </div>
+                )}
 
                 <div className="sbs-mine-team">
-                    {/* Un grupo u otro, nunca los dos: mezclados saturaban la fila.
-                        En el espejo se pinta igual pero sin poder pulsarlo, para que
-                        se vea qué pestaña está mirando el jugador. */}
-                    {myForms.length > 0 && (
-                        <div className="sbs-switch">
-                            <div className={`sbs-switch-btn ${showForms ? '' : 'is-on'}`}
-                                 onClick={() => toggleForms(false)}>
-                                Equipo <b>{myTeam.length}</b>
-                            </div>
-                            <div className={`sbs-switch-btn ${showForms ? 'is-on' : ''}`}
-                                 onClick={() => toggleForms(true)}>
-                                Especiales <b>{myForms.length}</b>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="sbs-cards">
-                        {(showForms ? myForms : myTeam).map((pkm, i) => renderCard(pkm, i))}
+                    <div className="sbs-cards"
+                         style={{ '--card-cols': Math.min(myTeam.length || 1, 6) }}>
+                        {myTeam.map((pkm, i) => renderCard(pkm, i))}
                     </div>
                 </div>
             </section>
@@ -540,64 +559,7 @@ const SimBattleSelect = ({
                             ? <PokemonName pkm={mine} className="sbs-pick-name" />
                             : <span className="sbs-pick-name">—</span>}
 
-                        {/* Las transformaciones se declaran al subir, como las
-                            megas: aquí, y no a media batalla. Un botón por cada
-                            una, y son excluyentes —encender una apaga la otra—.
-                            Apagados, el Pokémon sube tal cual; el texto de al
-                            lado canta con qué sube, para que el estado del botón
-                            no se lea al revés. */}
-                        {(hasTeraOrb(mine) || canOfferDyna) && (
-                            <div className="sbs-forms">
-                                {hasTeraOrb(mine) && (
-                                    <div className="sbs-tera">
-                                        <div className={`sbs-tera-orb ${teraOn ? 'is-on' : ''}`}
-                                             title={teraOn
-                                                ? `Sube teracristalizado — ${TERA_BY_ID[mine.teraType]?.tipo || mine.teraType}`
-                                                : `Toca para teracristalizar — ${TERA_BY_ID[mine.teraType]?.tipo || mine.teraType}`}
-                                             onClick={toggleTera}>
-                                            <img src={imgTeraOrb} alt="Orbe Tera" />
-                                        </div>
-                                        <span className={`sbs-tera-label ${teraOn ? 'is-on' : ''}`}>
-                                            {teraOn
-                                                ? `Tera ${typeLabel(mine.teraType)}`
-                                                : `${typeLabel(mine.type1)}${mine.type2 && mine.type2 !== 'NONE' ? ` / ${typeLabel(mine.type2)}` : ''}`}
-                                        </span>
-                                    </div>
-                                )}
-
-                                {canOfferDyna && (
-                                    <div className="sbs-tera sbs-dyna">
-                                        <div className={`sbs-tera-orb ${dynaOn ? 'is-on' : ''}`}
-                                             title={dynaOn
-                                                ? 'Sube en forma Dynamax — sus ataques se vuelven Movimientos Max'
-                                                : 'Toca para dinamaxizar — sus ataques se vuelven Movimientos Max'}
-                                             onClick={toggleDyna}>
-                                            <img src={imgDynamax} alt="Dynamax" />
-                                        </div>
-                                        <span className={`sbs-tera-label ${dynaOn ? 'is-on' : ''}`}>
-                                            {dynaOn ? 'Dynamax' : 'Forma normal'}
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Qué movimientos le quedan y qué hace cada uno: es lo
-                            que hay que saber ANTES de confirmar, porque un Max
-                            de tipo campo obliga a jugar una carta de la mesa. */}
-                        {maxPreview.length > 0 && (
-                            <div className="sbs-dyna-moves">
-                                {maxPreview.map((atk, i) => (
-                                    <div key={atk.id || i} className="sbs-dyna-move">
-                                        <i className="sbs-dyna-move-type"
-                                           style={{ backgroundColor: typeColor(atk.type) }} />
-                                        <b className="sbs-dyna-move-name">{atk.name}</b>
-                                        <span className="sbs-dyna-move-str">{atk.strength}</span>
-                                        <span className="sbs-dyna-move-eff">{maxEffectText(atk.maxMove, 'es')}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                        {renderFormBtns('mine')}
                     </div>
                 </div>
 
@@ -615,58 +577,40 @@ const SimBattleSelect = ({
                             : <span className="sbs-pick-name">—</span>}
 
                         {/* El rival también declara su forma aquí: en la mesa el
-                            jugador del turno mueve los dos lados. Sin orbe:
-                            el orbe es del Pokémon y el rival elige el suyo en su
-                            propia tablet cuando le toca. */}
-                        {canOfferRivalDyna && (
-                            <div className="sbs-forms sbs-forms--rival">
-                                <div className="sbs-tera sbs-dyna">
-                                    <span className={`sbs-tera-label ${rivalDynaOn ? 'is-on' : ''}`}>
-                                        {rivalDynaOn ? 'Dynamax' : 'Forma normal'}
-                                    </span>
-                                    <div className={`sbs-tera-orb ${rivalDynaOn ? 'is-on' : ''}`}
-                                         title={rivalDynaOn
-                                            ? 'Sube en forma Dynamax — sus ataques se vuelven Movimientos Max'
-                                            : 'Toca para dinamaxizar — sus ataques se vuelven Movimientos Max'}
-                                         onClick={() => setRivalDynaOn(!rivalDynaOn)}>
-                                        <img src={imgDynamax} alt="Dynamax" />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {rivalMaxPreview.length > 0 && (
-                            <div className="sbs-dyna-moves sbs-dyna-moves--rival">
-                                {rivalMaxPreview.map((atk, i) => (
-                                    <div key={atk.id || i} className="sbs-dyna-move">
-                                        <i className="sbs-dyna-move-type"
-                                           style={{ backgroundColor: typeColor(atk.type) }} />
-                                        <b className="sbs-dyna-move-name">{atk.name}</b>
-                                        <span className="sbs-dyna-move-str">{atk.strength}</span>
-                                        <span className="sbs-dyna-move-eff">{maxEffectText(atk.maxMove, 'es')}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                            jugador del turno mueve los dos lados. */}
+                        {renderFormBtns('theirs')}
                     </div>
                     <div className="sbs-pick-art"
                          style={theirs && artOf(theirs) ? { backgroundImage: `url(${artOf(theirs)})` } : {}} />
                 </div>
 
                 <div className={`sbs-fight ${ready ? '' : 'sbs-fight--off'}`}
-                     onClick={() => ready && onConfirm(
-                        fighterOf(mine),
-                        rivalDynaOn ? applyDynamax(theirs) : theirs)}>
+                     onClick={() => ready && onConfirm(mine, theirs)}>
                     ¡Combatir! ▶
                 </div>
             </footer>
+            )}
+
+            {formPick && (
+                <ModalBattleForm
+                    base={formPick === 'mine' ? mineBase : theirsBase}
+                    forms={formPick === 'mine' ? mineForms : theirsForms}
+                    current={(formPick === 'mine' ? mine : theirs)?.id}
+                    tokenArt={tokenArt}
+                    onPick={(fighter) => {
+                        (formPick === 'mine' ? setMine : setTheirs)(fighter);
+                        setFormPick(null);
+                    }}
+                    onClose={() => setFormPick(null)}
+                />
             )}
 
             {/* Carta a pantalla completa: en la banda se lee, pero los efectos
                 en letra chica piden zoom */}
             {zoomCard && (
                 <div className="sbs-zoom" onClick={() => setZoomCard(null)}>
-                    <img className="sbs-zoom-img" src={zoomCard} alt="" />
+                    <img className={`sbs-zoom-img ${zoomCard.round ? 'sbs-zoom-img--round' : ''}`}
+                         src={zoomCard.src} alt="" />
                     <div className="sbs-zoom-hint">Toca para cerrar</div>
                 </div>
             )}

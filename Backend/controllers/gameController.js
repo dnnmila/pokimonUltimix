@@ -933,20 +933,6 @@ export const toggleBattlePublic = async (_req, res) => {
     }
 };
 
-// Qué pestaña del equipo mira el jugador (equipo normal / megas y G-Max).
-// Es puro reflejo para el espejo del marcador: no cambia nada de la batalla.
-export const setFormsView = async (req, res) => {
-    try {
-        const { showForms } = req.body;
-        const game = getGame();
-        game.simFormsView = !!showForms;
-        updateGameAndNotify();
-        res.status(200).json({ message: 'Vista de formas establecida' });
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};
-
 export const setBattlePhase = async (req, res) => {
     console.log('setting battle phase ');
     try {

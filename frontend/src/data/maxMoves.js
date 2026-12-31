@@ -5,8 +5,8 @@
 // movimientos con Fuerza 0 o menos se convierten en Max Guard (tipo Normal),
 // sea cual sea su tipo. Al cambiar al Pokémon, vuelve a su forma base.
 //
-// Los Pokémon CON forma G-Max no pasan por aquí: suben con su token G-Max desde
-// la pestaña «Especiales», que ya trae sus propios ataques en la DB (un
+// Los Pokémon CON forma G-Max no pasan por aquí: suben con su token G-Max (se
+// elige al tocarlos, ver ModalBattleForm), que ya trae sus propios ataques en la DB (un
 // movimiento G-Max propio + un Max normal). Ver `canDynamax`.
 //
 // Cómo se implementa, y por qué así:
@@ -150,7 +150,7 @@ export const maxMoveFor = (attack) => {
  *   - Los tokens G-Max (POKEDEX «GM…»): ya SON la forma dinamaxizada.
  *   - Las megas (POKEDEX «M…»): son la otra transformación, no se acumulan.
  *   - Los Pokémon que TIENEN forma G-Max (`gmaxPokedex`): esos suben con su
- *     token G-Max desde la pestaña «Especiales», no con ataques Max genéricos.
+ *     token G-Max, no con ataques Max genéricos.
  */
 export const canDynamax = (pkm) => {
     if (!pkm) return false;
