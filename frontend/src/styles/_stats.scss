@@ -46,6 +46,7 @@
     span::first-letter { text-transform: uppercase; }
     span { display: inline-block; }
     button { width: 44px; height: 44px; padding: 0; font-size: 1.4rem; }
+    button:disabled { opacity: 0.3; cursor: default; }
 }
 
 .stats-tiles,
@@ -72,10 +73,32 @@
 
 .stats-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 
+.stats-award-group {
+    width: 100%;
+    max-width: 1200px;
+
+    h3 {
+        margin: 0.6rem 0 0.5rem;
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 1.05rem;
+        font-weight: normal;
+    }
+}
+
 .stats-awards {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    // El 45% deja dos columnas en el celular
+    grid-template-columns: repeat(auto-fill, minmax(unquote('min(165px, 45%)'), 1fr));
 
     b { color: #f0d080; font-size: 1.2rem; }
+}
+
+.stats-award-faces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: 0.25rem 0 0.1rem;
+
+    .stats-avatar { margin: 0; }
 }
 
 .stats-table {

@@ -302,10 +302,11 @@ $pt-names-w: 190px;
     // Los totales, por columna y por fila, un tono aparte de los datos sueltos
     .pt-dice-sum { background: rgba(255, 255, 255, 0.05); }
 
-    tfoot tr {
-        border-top: 2px solid rgba(255, 255, 255, 0.25);
-        background: rgba(255, 255, 255, 0.05);
-    }
+    // El tono va en las celdas y no en la fila: Safari pinta a trozos el fondo de
+    // una fila cuando además lo lleva una de sus celdas.
+    tfoot tr { border-top: 2px solid rgba(255, 255, 255, 0.25); }
+    tfoot th, tfoot td { background: rgba(255, 255, 255, 0.05); }
+    tfoot .pt-dice-sum { background: rgba(255, 255, 255, 0.1); }
 }
 
 .pt-dice-title {

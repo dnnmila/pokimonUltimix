@@ -8,9 +8,10 @@ import { awards, gameDate, inPeriod, playerStats } from '../gameStats';
 import DiceTable from './DiceTable';
 import '../styles/_stats.scss';
 
-// Estadísticas de todas las partidas guardadas, por mes, por año o de siempre.
+// Estadísticas de las partidas guardadas: una sola, por mes, por año o de siempre.
 // El servidor manda el resumen de cada partida y aquí se filtra y se suma.
 const MODES = [
+    { id: 'game',  label: 'Partida' },
     { id: 'month', label: 'Mes' },
     { id: 'year',  label: 'Año' },
     { id: 'all',   label: 'Siempre' },
@@ -30,6 +31,12 @@ const COLUMNS = [
     { label: 'Derrotas vs. líderes', value: p => p.gymLosses },
     { label: 'Dados',      value: p => p.rolls },
     { label: 'Promedio del dado', value: p => (p.average === null ? '—' : p.average.toFixed(2)) },
+];
+
+// En una sola partida no hay victorias ni porcentajes que sumar, sino un lugar
+const GAME_COLUMNS = [
+    { label: 'Lugar', value: p => (p.place ? `${p.place}.º` : '—') },
+    ...COLUMNS.slice(COLUMNS.findIndex(c => c.label === 'Puntos')),
 ];
 
 const score = ({ won, lost }) => (won + lost ? `${won} – ${lost}` : '—');
@@ -79,6 +86,7 @@ const Stats = () => {
     const [error, setError] = useState(null);
     const [mode, setMode] = useState('month');
     const [anchor, setAnchor] = useState(() => new Date());
+    const [gameId, setGameId] = useState(null);   // la elegida en «Partida»; null = la última
     const [asking, setAsking] = useState(null);   // id de la partida que se va a borrar
 
     const load = useCallback(async () => {
@@ -92,9 +100,18 @@ const Stats = () => {
     }, []);
     useEffect(() => { load(); }, [load]);
 
-    const games = useMemo(() => (data?.games || []).filter(g => inPeriod(g, mode, anchor)), [data, mode, anchor]);
-    const stats = useMemo(() => playerStats(games), [games]);
-    const prizes = useMemo(() => awards(stats, games), [stats, games]);
+    const single = mode === 'game';
+    // De la más reciente a la más antigua. Si la elegida se borró, sale la última.
+    const allGames = useMemo(() => [...(data?.games || [])].sort((a, b) => gameDate(b) - gameDate(a)), [data]);
+    const gameIndex = Math.max(0, allGames.findIndex(g => g.id === gameId));
+    const games = useMemo(() => (single
+        ? allGames.slice(gameIndex, gameIndex + 1)
+        : allGames.filter(g => inPeriod(g, mode, anchor))), [allGames, single, gameIndex, mode, anchor]);
+    const stats = useMemo(() => {
+        const list = playerStats(games);
+        return single ? list.sort((a, b) => (a.place || 0) - (b.place || 0)) : list;
+    }, [games, single]);
+    const prizes = useMemo(() => awards(stats, games, single), [stats, games, single]);
     const finished = games.filter(g => g.ended).length;
     const fighters = stats.filter(p => p.allBattles.won + p.allBattles.lost > 0);
     const maps = GENERATIONS
@@ -102,9 +119,24 @@ const Stats = () => {
         .filter(g => g.map || g.played);
 
     // Al día 1: restar un mes al 31 de marzo daría otra vez marzo
-    const step = (n) => setAnchor(a => (mode === 'year'
-        ? new Date(a.getFullYear() + n, 0, 1)
-        : new Date(a.getFullYear(), a.getMonth() + n, 1)));
+    const step = (n) => {
+        if (single) return setGameId(allGames[gameIndex - n].id);
+        setAnchor(a => (mode === 'year'
+            ? new Date(a.getFullYear() + n, 0, 1)
+            : new Date(a.getFullYear(), a.getMonth() + n, 1)));
+    };
+
+    const openGame = (id) => {
+        setGameId(id);
+        setMode('game');
+        window.scrollTo(0, 0);
+    };
+
+    const periodLabel = () => {
+        if (single) return `${formatDate(gameDate(games[0]))} · ${getGeneration(games[0].generation).region}`;
+        return mode === 'year' ? anchor.getFullYear()
+            : anchor.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+    };
 
     const remove = async (id) => {
         setAsking(null);
@@ -143,38 +175,50 @@ const Stats = () => {
                 ))}
             </div>
 
-            {mode !== 'all' && (
+            {mode !== 'all' && (!single || games.length > 0) && (
                 <div className="stats-period">
-                    <button aria-label="Anterior" onClick={() => step(-1)}>‹</button>
-                    <span>
-                        {mode === 'year' ? anchor.getFullYear()
-                            : anchor.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' })}
-                    </span>
-                    <button aria-label="Siguiente" onClick={() => step(1)}>›</button>
+                    <button aria-label="Anterior" disabled={single && gameIndex === allGames.length - 1}
+                            onClick={() => step(-1)}>‹</button>
+                    <span>{periodLabel()}</span>
+                    <button aria-label="Siguiente" disabled={single && gameIndex === 0}
+                            onClick={() => step(1)}>›</button>
                 </div>
             )}
 
             {error && <div className="stats-warning">{error}</div>}
             {!data && !error && <div className="progress-chart-empty">Buscando partidas…</div>}
             {data && games.length === 0 && (
-                <div className="progress-chart-empty">No hay partidas guardadas en este periodo.</div>
+                <div className="progress-chart-empty">
+                    {single ? 'Todavía no hay partidas guardadas.' : 'No hay partidas guardadas en este periodo.'}
+                </div>
             )}
 
             {games.length > 0 && (
                 <>
                     <div className="stats-tiles">
-                        <div><b>{finished}</b>{finished === 1 ? 'terminada' : 'terminadas'}</div>
-                        <div><b>{games.length - finished}</b>sin terminar</div>
+                        {single ? (
+                            <>
+                                <div><b>{games[0].winner || '—'}</b>{games[0].ended ? 'ganó' : 'sin terminar'}</div>
+                                <div><b>{games[0].round}</b>{games[0].round === 1 ? 'ronda' : 'rondas'}</div>
+                            </>
+                        ) : (
+                            <>
+                                <div><b>{finished}</b>{finished === 1 ? 'terminada' : 'terminadas'}</div>
+                                <div><b>{games.length - finished}</b>sin terminar</div>
+                            </>
+                        )}
                         <div><b>{formatTime(games.reduce((sum, g) => sum + g.timePlayed, 0))}</b>jugados</div>
                         <div><b>{stats.reduce((sum, p) => sum + p.rolls, 0)}</b>dados tirados</div>
                     </div>
 
                     <div className="pt-dice-title">Jugadores</div>
-                    <PlayersTable players={stats} columns={COLUMNS} />
-                    <div className="stats-note">
-                        Jugó, ganó, los lugares, perdió y los puntos cuentan solo las partidas terminadas. Lo demás
-                        suma también las que quedaron a medias.
-                    </div>
+                    <PlayersTable players={stats} columns={single ? GAME_COLUMNS : COLUMNS} />
+                    {!single && (
+                        <div className="stats-note">
+                            Jugó, ganó, los lugares, perdió y los puntos cuentan solo las partidas terminadas. Perder
+                            es quedar del 4.º lugar para abajo. Lo demás suma también las que quedaron a medias.
+                        </div>
+                    )}
 
                     {fighters.length > 0 && (
                         <>
@@ -186,29 +230,46 @@ const Stats = () => {
                         </>
                     )}
 
-                    <div className="pt-dice-title">Mapas</div>
-                    <div className="stats-tiles">
-                        {maps.map(m => <div key={m.gen}><b>{m.played}</b>{m.region}</div>)}
-                    </div>
+                    {!single && (
+                        <>
+                            <div className="pt-dice-title">Mapas</div>
+                            <div className="stats-tiles">
+                                {maps.map(m => <div key={m.gen}><b>{m.played}</b>{m.region}</div>)}
+                            </div>
+                        </>
+                    )}
 
                     {prizes.length > 0 && (
                         <>
                             <div className="pt-dice-title">Premios</div>
-                            <div className="stats-awards">
-                                {prizes.map(a => (
-                                    <div key={a.title}>
-                                        <span>{a.title}</span>
-                                        <b>{a.names.join(', ')}</b>
-                                        <span>{a.text}</span>
+                            {prizes.map(group => (
+                                <section key={group.title} className="stats-award-group">
+                                    <h3>{group.title}</h3>
+                                    <div className="stats-awards">
+                                        {group.prizes.map(a => (
+                                            <div key={a.title}>
+                                                <span>{a.title}</span>
+                                                {a.players && (
+                                                    <div className="stats-award-faces">
+                                                        {a.names.map(n => (
+                                                            <span key={n} className="stats-avatar"
+                                                                  style={{ backgroundImage: `url(${getTrainerAvatar(n)})` }} />
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                <b>{a.names.join(', ')}</b>
+                                                <span>{a.text}</span>
+                                            </div>
+                                        ))}
                                     </div>
-                                ))}
-                            </div>
+                                </section>
+                            ))}
                         </>
                     )}
 
                     <DiceTable players={stats} />
 
-                    <div className="pt-dice-title">Partidas</div>
+                    <div className="pt-dice-title">{single ? 'Resultado' : 'Partidas'}</div>
                     <div className="stats-games">
                         {games.map(g => (
                             <div key={g.id} className="stats-game">
@@ -226,7 +287,10 @@ const Stats = () => {
                                         <button onClick={() => setAsking(null)}>Cancelar</button>
                                     </div>
                                 ) : (
-                                    <button onClick={() => setAsking(g.id)}>Borrar</button>
+                                    <div className="stats-game-ask">
+                                        {!single && <button onClick={() => openGame(g.id)}>Ver premios</button>}
+                                        <button onClick={() => setAsking(g.id)}>Borrar</button>
+                                    </div>
                                 )}
                             </div>
                         ))}

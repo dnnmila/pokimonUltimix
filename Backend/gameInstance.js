@@ -98,7 +98,7 @@ export const saveGame = () => {
     }
 };
 
-export const getSavedGames = () => readAllSaves().map(summarizeGame);
+export const getSavedGames = (legendary) => readAllSaves().map(g => summarizeGame(g, legendary));
 
 // La que se abre si no se dice cuál: la última que se quedó a medias
 const latestSave = () => {

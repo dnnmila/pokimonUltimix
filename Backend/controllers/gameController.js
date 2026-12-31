@@ -481,11 +481,23 @@ export const saveInfoController = async (req, res) => {
     }
 };
 
+// Los POKEDEX de token morado. No cambian con el servidor en marcha: se leen una vez.
+let legendaryIds = null;
+const getLegendaryIds = async () => {
+    if (!legendaryIds) {
+        const db = await openDb();
+        const rows = await db.all("SELECT DISTINCT POKEDEX FROM pokemons WHERE TOKEN_COLOR = 'purple'");
+        await db.close();
+        legendaryIds = new Set(rows.map(r => r.POKEDEX));
+    }
+    return legendaryIds;
+};
+
 // Todas las partidas, resumidas. Los filtros por mes o año los hace el navegador:
 // el servidor vive en otra zona horaria y movería de mes las de última hora.
 export const savedGames = async (req, res) => {
     try {
-        res.status(200).json({ persistent: isPersistent(), currentId: getGame().id, games: getSavedGames() });
+        res.status(200).json({ persistent: isPersistent(), currentId: getGame().id, games: getSavedGames(await getLegendaryIds()) });
     } catch (error) {
         console.error('Error al leer las partidas guardadas:', error);
         res.status(500).json({ message: error.message });
