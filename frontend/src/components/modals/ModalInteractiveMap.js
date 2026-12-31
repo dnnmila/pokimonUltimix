@@ -52,6 +52,10 @@ const gateMark = (badges) => gateThreshold(badges) ?? '';
 //
 // Con `fly` se puede volar en vez de tirar: se iluminan todas las ciudades, esté
 // abierto o no el camino, y tocar una gasta el avance del turno sin contar dado.
+//
+// Al avanzar el mapa sigue abierto: lo que toca en la casilla se hace desde `footer`,
+// los botones que pone PlayerMap. `onHere` le avisa en qué casilla está la ficha:
+// { id, type, order }. `hidden` = hay una batalla encima.
 
 // Los dos Pokémon de la carta física del líder (gym3_1, gym3_2).
 const getLeaderPokemon = (gen, order) => {
@@ -83,7 +87,7 @@ export const ringOffset = (i, n) => {
     return { dx: Math.cos(angle) * RING_RADIUS, dy: Math.sin(angle) * RING_RADIUS };
 };
 
-const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, fly = false, canRoll = false, onRollMove, onFly, preview = null, onPreview, tokens = {}, myTurn = false }) => {
+const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = [], onMovePlayer, surf = false, fly = false, canRoll = false, onRollMove, onFly, preview = null, onPreview, tokens = {}, myTurn = false, hidden = false, footer = null, leaderActions, onHere }) => {
     const [gyms, setGyms]           = useState([]);
     const [board, setBoard]         = useState({ nodes: [], edges: [] });
     const [active, setActive]       = useState(null);   // líder abierto en el popup
@@ -127,9 +131,12 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
             .catch(() => setBoard({ nodes: [], edges: [] }));
     }, [show, generation]);
 
+    // Al volver de una pelea el mapa sale limpio, sin la ficha del líder encima
+    useEffect(() => { if (hidden) setActive(null); }, [hidden]);
+
     // Esc cierra primero la ficha del líder y solo después el mapa.
     useEffect(() => {
-        if (!show) return;
+        if (!show || hidden) return;
         const onKey = (e) => {
             if (e.key !== 'Escape') return;
             if (active) { e.stopPropagation(); setActive(null); }
@@ -137,7 +144,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [show, active, onClose]);
+    }, [show, hidden, active, onClose]);
 
     const ordered  = useMemo(() => gyms.slice().sort((a, b) => a.order - b.order), [gyms]);
     const hasBadge = (order) => !!player?.[`badge${order}`];
@@ -269,11 +276,17 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
 
     // El mapa es más grande que la pantalla: para tirar hay que verse la ficha.
     const centerToken = () => {
-        if (canRoll) tokenRef.current?.scrollIntoView({ block: 'center', inline: 'center' });
+        tokenRef.current?.scrollIntoView({ block: 'center', inline: 'center' });
     };
     useEffect(() => {
-        if (show && hasBoard) centerToken();
-    }, [show, hasBoard, posId]); // eslint-disable-line react-hooks/exhaustive-deps
+        if (show && !hidden && hasBoard) centerToken();
+    }, [show, hidden, hasBoard, posId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Va como texto para avisar solo cuando la casilla cambia de verdad
+    const hereNode = posId ? nodeById[posId] : null;
+    const hereGym  = hereNode?.type === 'gym' ? ordered.find(g => `gym-${g.order}` === posId) : null;
+    const hereText = JSON.stringify(hereNode ? { id: posId, type: hereNode.type, order: hereGym?.order || null } : null);
+    useEffect(() => { onHere?.(JSON.parse(hereText)); }, [hereText]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleDigitalRoll = () => {
         setRolling(true);
@@ -293,8 +306,7 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
         setRollError(false);
         const ok = await (flying ? onFly(nodeId) : onRollMove(die, nodeId));
         setSaving(false);
-        if (ok) onClose?.();
-        else setRollError(true);
+        if (!ok) setRollError(true);
     };
 
     const routeIds  = useMemo(() => new Set(route || []), [route]);
@@ -632,48 +644,52 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                         <div className="imap-noboard">Esta región aún no tiene tablero: solo mapa y líderes</div>
                     )}
 
-                    {/* ── Dado de avance ── */}
-                    {canRoll && hasBoard && (
-                        <div className="imap-dice">
-                            <span className="imap-dice-msg">
-                                {rollError ? 'No se pudo registrar el avance. Inténtalo otra vez.'
-                                    : flying ? 'Toca la ciudad a la que quieres volar'
-                                    : rolling ? 'Tirando…'
-                                    : !die ? '¿Cuánto sacaste?'
-                                    : reachable.size ? `Sacaste ${die}: toca una casilla iluminada`
-                                    : `Sacaste ${die}, pero no hay a dónde avanzar`}
-                            </span>
-                            <div className="imap-dice-faces">
-                                {DICE_FACES.map(n => (
-                                    <button key={n}
-                                            className={`imap-dice-face ${die === n ? 'on' : ''}`}
-                                            disabled={rolling || digital || saving}
-                                            onClick={() => { setFlying(false); setDie(n); }}>
-                                        <img src={require(`../../images/dices/dice${n}.png`)} alt={String(n)} />
+                    {/* Lo que flota abajo: el dado y, debajo, los botones */}
+                    <div className="imap-float">
+                        {/* ── Dado de avance ── */}
+                        {canRoll && hasBoard && (
+                            <div className="imap-dice">
+                                <span className="imap-dice-msg">
+                                    {rollError ? 'No se pudo registrar el avance. Inténtalo otra vez.'
+                                        : flying ? 'Toca la ciudad a la que quieres volar'
+                                        : rolling ? 'Tirando…'
+                                        : !die ? '¿Cuánto sacaste?'
+                                        : reachable.size ? `Sacaste ${die}: toca una casilla iluminada`
+                                        : `Sacaste ${die}, pero no hay a dónde avanzar`}
+                                </span>
+                                <div className="imap-dice-faces">
+                                    {DICE_FACES.map(n => (
+                                        <button key={n}
+                                                className={`imap-dice-face ${die === n ? 'on' : ''}`}
+                                                disabled={rolling || digital || saving}
+                                                onClick={() => { setFlying(false); setDie(n); }}>
+                                            <img src={require(`../../images/dices/dice${n}.png`)} alt={String(n)} />
+                                        </button>
+                                    ))}
+                                </div>
+                                {!digital && (
+                                    <button className="imap-dice-btn" disabled={rolling || saving} onClick={handleDigitalRoll}>
+                                        🎲 Dado digital
                                     </button>
-                                ))}
+                                )}
+                                {/* Con el digital ya tirado no: sería tirar y, si no gusta, volar */}
+                                {fly && !digital && (
+                                    <button className={`imap-dice-btn imap-fly-btn ${flying ? 'on' : ''}`}
+                                            aria-pressed={flying}
+                                            disabled={rolling || saving}
+                                            onClick={() => { setDie(null); setFlying(f => !f); }}>
+                                        🕊️ {flying ? 'Mejor tirar el dado' : 'Volar'}
+                                    </button>
+                                )}
+                                {die && reachable.size === 0 && (
+                                    <button className="imap-dice-btn" disabled={saving} onClick={() => handleMove(null)}>
+                                        Quedarme aquí
+                                    </button>
+                                )}
                             </div>
-                            {!digital && (
-                                <button className="imap-dice-btn" disabled={rolling || saving} onClick={handleDigitalRoll}>
-                                    🎲 Dado digital
-                                </button>
-                            )}
-                            {/* Con el digital ya tirado no: sería tirar y, si no gusta, volar */}
-                            {fly && !digital && (
-                                <button className={`imap-dice-btn imap-fly-btn ${flying ? 'on' : ''}`}
-                                        aria-pressed={flying}
-                                        disabled={rolling || saving}
-                                        onClick={() => { setDie(null); setFlying(f => !f); }}>
-                                    🕊️ {flying ? 'Mejor tirar el dado' : 'Volar'}
-                                </button>
-                            )}
-                            {die && reachable.size === 0 && (
-                                <button className="imap-dice-btn" disabled={saving} onClick={() => handleMove(null)}>
-                                    Quedarme aquí
-                                </button>
-                            )}
-                        </div>
-                    )}
+                        )}
+                        {footer}
+                    </div>
 
                     {/* ── Ficha del líder: modal dentro del modal ── */}
                     {active && (
@@ -706,6 +722,8 @@ const ModalInteractiveMap = ({ show, onClose, generation = 1, player, players = 
                                         ))
                                         : <span className="imap-leader-nocards">Sin cartas para este líder</span>}
                                 </div>
+
+                                {leaderActions?.(active.order)}
                             </div>
                         </div>
                     )}

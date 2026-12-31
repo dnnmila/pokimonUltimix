@@ -112,7 +112,9 @@
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     th, td { padding: 0.6rem 0.7rem; text-align: center; }
     thead th { color: rgba(255, 255, 255, 0.65); font-size: 0.85rem; font-weight: normal; vertical-align: bottom; }
-    tbody tr { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    // En las celdas: la del nombre es fija y taparía la línea de la fila
+    tbody th, tbody td { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    tbody td { white-space: nowrap; }
 
     // El nombre se queda a la vista al desplazar la tabla en el celular
     th:first-child {

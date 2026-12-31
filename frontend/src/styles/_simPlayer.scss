@@ -1423,6 +1423,15 @@
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+
+    // En pantallas medianas los nombres ya no caben al lado del icono: van debajo
+    @media (max-width: 1600px) {
+        gap: 0.3rem;
+
+        .sim-setup-btn { flex-direction: column; gap: 0.1rem; padding: 0.3rem 0.25rem; }
+        .sim-setup-btn-icon { line-height: 1.4rem; font-size: 1.2rem; }
+        .sim-setup-btn span { max-width: 100%; letter-spacing: 0; }
+    }
 }
 
 .sim-hud-next {
@@ -1691,7 +1700,8 @@
         row-gap: 0.6rem;
     }
 
-    .sim-hud-tools { gap: 1rem; }
+    // Su propia fila: compartiéndola, los botones se quedaban en 20 px
+    .sim-hud-tools { flex-basis: 100%; }
     .sim-setup-btn-icon { width: 3rem; height: 3rem; }
     .sim-setup-btn span { font-size: 0.8rem; }
 }
@@ -1770,7 +1780,7 @@
 
     .sim-hud-elite-btn { width: 100%; justify-content: center; }
 
-    .sim-hud-tools { gap: 0.9rem; }
+    .sim-hud-tools { flex-wrap: wrap; }
     .sim-setup-btn-icon { width: 2.5rem; height: 2.5rem; }
     .sim-setup-btn span { font-size: 0.7rem; }
 

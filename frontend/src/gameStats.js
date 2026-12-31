@@ -43,7 +43,7 @@ export const playerStats = (games) => {
             if (!byName.has(p.name)) byName.set(p.name, {
                 id: p.name, name: p.name, games: 0, finished: 0, wins: 0, losses: 0,
                 seconds: 0, thirds: 0, points: 0, battles: emptyBattles(),
-                badges: 0, catches: 0, levels: 0, gymLosses: 0, timeSpent: 0, diceRolls: emptyRolls(),
+                badges: 0, catches: 0, levels: 0, gymLosses: 0, timeSpent: 0, turns: 0, diceRolls: emptyRolls(),
                 spent: 0, sold: 0, coinsLost: 0, faints: 0, legendaries: 0, place: null,
             });
             const s = byName.get(p.name);
@@ -62,6 +62,7 @@ export const playerStats = (games) => {
             s.levels += p.levels;
             s.gymLosses += p.gymLosses;
             s.timeSpent += p.timeSpent;
+            s.turns += p.turns;
             s.spent += p.spent;
             s.sold += p.sold;
             s.coinsLost += p.coinsLost;
@@ -82,6 +83,7 @@ export const playerStats = (games) => {
                 allBattles: RIVALS.reduce((sum, k) => ({
                     won: sum.won + s.battles[k].won, lost: sum.lost + s.battles[k].lost,
                 }), { won: 0, lost: 0 }),
+                turnTime: s.turns ? s.timeSpent / s.turns : null,
                 winRate: s.finished ? s.wins / s.finished : null,
                 average: rolls ? FACES.reduce((sum, f) => sum + f * faceTotal(s, f), 0) / rolls : null,
             };

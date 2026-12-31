@@ -26,7 +26,7 @@ const CITIES = {
     1: ['Ciudad Plateada', 'Ciudad Celeste', 'Ciudad Carmín', 'Ciudad Azulona', 'Ciudad Fucsia', 'Ciudad Azafran', 'Isla Canela', 'Ciudad Verde'],
     2: ['Ciudad Malva', 'Ciudad Ázalea', 'Ciudad Goldenrod', 'Ciudad Escarcha', 'Ciudad Olivina', 'Ciudad Acero', 'Ciudad Mahogany', 'Ciudad Blackthorn'],
     3: ['Ciudad Rocavelo', 'Ciudad Dorsalia', 'Ciudad Mauville', 'Ciudad Lavaridge', 'Petalburg City', 'Ciudad Fortree', 'Mossdeep City', 'Ciudad Sootópolis'],
-    4: ['Oreburgh City', 'Ciudad Eterna', 'Ciudad Mauville', 'Ciudad Pastoria', 'Ciudad Hearthome', 'Ciudad Canalave', 'Ciudad Snowpoint', 'Ciudad Sunyshore'],
+    4: ['Oreburgh City', 'Ciudad Eterna', 'Ciudad Veilstone', 'Ciudad Pastoria', 'Ciudad Hearthome', 'Ciudad Canalave', 'Ciudad Snowpoint', 'Ciudad Sunyshore'],
     5: ['Ciudad Angora', 'Ciudad Loza', 'Ciudad Porcelana', 'Ciudad Mayólica', 'Ciudad Esmalte', 'Ciudad Fayenza', 'Ciudad Teja', 'Ciudad Nacarada'],
 };
 

@@ -8,6 +8,13 @@ export const formatTime = (seconds) => {
     return `${total} s`;
 };
 
+// Lo que dura un turno: aquí los segundos sí importan
+export const formatTurn = (seconds) => {
+    const total = Math.round(seconds || 0);
+    const m = Math.floor(total / 60);
+    return m > 0 ? `${m} min ${total % 60} s` : `${total} s`;
+};
+
 export const formatDate = (value) => {
     if (!value) return null;
     const date = new Date(value);

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import SERVER_IP from '../config';
 import { getTrainerAvatar } from '../data/trainers';
 import { GENERATIONS, getGeneration } from '../data/generations';
-import { formatDate, formatTime } from '../formatGame';
+import { formatDate, formatTime, formatTurn } from '../formatGame';
 import { awards, gameDate, inPeriod, playerStats } from '../gameStats';
 import DiceTable from './DiceTable';
 import '../styles/_stats.scss';
@@ -31,6 +31,8 @@ const COLUMNS = [
     { label: 'Derrotas vs. líderes', value: p => p.gymLosses },
     { label: 'Dados',      value: p => p.rolls },
     { label: 'Promedio del dado', value: p => (p.average === null ? '—' : p.average.toFixed(2)) },
+    { label: 'Tiempo jugado',     value: p => formatTime(p.timeSpent) },
+    { label: 'Promedio por turno', value: p => (p.turnTime === null ? '—' : formatTurn(p.turnTime)) },
 ];
 
 // En una sola partida no hay victorias ni porcentajes que sumar, sino un lugar

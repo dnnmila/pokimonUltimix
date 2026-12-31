@@ -399,7 +399,7 @@
 // Región sin tablero dibujado
 .imap-noboard {
     position: absolute;
-    bottom: 12px;
+    bottom: 80px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 40;
@@ -1104,19 +1104,30 @@
     50% { background: rgba(46, 230, 120, 0.15); }
 }
 
-.imap-dice {
+// Abajo, sobre el mapa: el dado y los botones de la casilla, sin pisarse. El hueco
+// entre ellos deja tocar el mapa.
+.imap-float {
     position: absolute;
-    left: 50%;
-    bottom: 18px;
-    transform: translateX(-50%);
+    inset: auto 0 0;
     z-index: 55;
-    max-width: 94vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px calc(10px + env(safe-area-inset-bottom));
+    pointer-events: none;
+}
+
+.imap-dice {
+    pointer-events: auto;
+    max-width: 100%;
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 10px 16px;
-    padding: 12px 18px;
+    gap: 6px 12px;
+    padding: 6px 12px;
     border-radius: 16px;
     background: #16213e;
     border: 2px solid #f1c40f;
@@ -1130,12 +1141,12 @@
 
 .imap-dice-faces {
     display: flex;
-    gap: 6px;
+    gap: 4px;
 }
 
 .imap-dice-face {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
     padding: 3px;
     border: 3px solid transparent;
     border-radius: 10px;
@@ -1149,7 +1160,7 @@
 }
 
 .imap-dice-btn {
-    min-height: 48px;
+    min-height: 44px;
     padding: 0 16px;
     border: none;
     border-radius: 10px;
@@ -1163,5 +1174,6 @@
 // Volar es la alternativa al dado: otro color para que no se lean como lo mismo
 .imap-fly-btn { background: #7fc8f8; }
 
-// Hueco para que la barra del dado no tape las casillas del borde de abajo
-.imap-map-container.with-dice { padding-bottom: 170px; }
+// Hueco para que lo que flota no tape las casillas del borde de abajo
+.imap-map-container { padding-bottom: 74px; }
+.imap-map-container.with-dice { padding-bottom: 145px; }

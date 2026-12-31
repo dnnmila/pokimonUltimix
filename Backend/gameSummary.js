@@ -56,6 +56,16 @@ const byPokemon = (list, value) => {
 // (combate oficial dejado a medias) no trae `newState`, pero siempre es debilitar.
 const isFaint = (e) => (e.newState || 'Dead') === 'Dead';
 
+// Turnos completos de un jugador con su tiempo tomado, para sacar el promedio. No se
+// guardan: salen de la ronda y de a quién le toca. Se descuentan el que está a medias
+// y el primero de la partida, que empieza sin cronómetro (ver Game.nextTurn).
+const timedTurns = (game, index) => {
+    const current = game.currentTurn || 0;
+    const started = (game.round || 0) + (index <= current ? 1 : 0);
+    const ongoing = !game.ended && index === current ? 1 : 0;
+    return Math.max(0, started - ongoing - (index === 0 ? 1 : 0));
+};
+
 // Lo que solo usan los premios
 const prizeData = (game, player) => {
     const shop = mine(game.purchaseHistory, player.name);
@@ -101,13 +111,14 @@ export const summarizeGame = (game, legendary = new Set()) => {
         winner: winner?.name || null,
         // El tiempo de partida es la suma de lo que ha consumido cada turno
         timePlayed: sum(players, p => p.timeSpent),
-        players: players.map(p => ({
+        players: players.map((p, index) => ({
             id: p.id,
             name: p.name,
             turn: p.turn,
             badges: BADGES.filter(n => p[`badge${n}`]).length,
             totalPokemons: (p.pokemons || []).length,
             timeSpent: p.timeSpent || 0,
+            turns: timedTurns(game, index),
             // Se calculan aquí y no se leen del archivo: las partidas viejas
             // guardaron los puntos del último cambio de turno
             points: playerPoints(p),
